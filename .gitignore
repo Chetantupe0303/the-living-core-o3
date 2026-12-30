@@ -1,0 +1,14 @@
+﻿node_modules/
+dist/
+public/
+src/generated.json
+.env*
+*.local
+*.log
+approved/*
+drafts/
+.cache/
+test-results/
+*.pem
+*.key
+*.pdf
