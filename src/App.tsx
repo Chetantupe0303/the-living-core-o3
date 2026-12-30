@@ -3,6 +3,9 @@ import data from "./generated.json";
 import s from "./ember/scene.module.css";
 import { makeFlight } from "./ember/flight";
 
+import t from "./ember/story.module.css";
+import { Works, Credits } from "./ember/Works";
+import { Launch } from "./ember/Launch";
 const Scene = lazy(() => import("./ember/Core"));
 const { profile: p } = data;
 function Arrow({ down = false }: { down?: boolean }) {
@@ -34,114 +37,137 @@ function Mark() {
 		</svg>
 	);
 }
+
+const links = ["About", "Tools", "Work"];
 function App() {
 	const [on, setOn] = useState(false);
-	const [known, check] = useState(false);
 	const [ready, show] = useState(false);
-	const [about, setAbout] = useState(false);
-	const [enabled, enable] = useState(false);
 	const [lost, fail] = useState(false);
+	const [active, focus] = useState("home");
 	const flight = useRef(makeFlight());
 	const [first, last] = p.name.split(" ");
+	const restore = useRef<string | null>(null);
+	const enabled = on && !lost;
 	useEffect(() => {
+		const root = document.documentElement;
 		const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-		function sync() {
-			let mode = true;
+		const sync = () => {
+			let allow = !reduce.matches;
 			try {
-				mode = localStorage.getItem("ember-motion") !== "off";
+				allow = allow && localStorage.getItem("ember-motion") !== "off";
 			} catch {}
-			setOn(mode && !reduce.matches);
-			check(true);
-		}
-		function update() {
-			setAbout(
-				window.scrollY >=
-					(document.documentElement.scrollHeight - innerHeight) * 0.49,
-			);
-		}
-		update();
+			if (!allow) {
+				delete root.dataset.ignite;
+				root.dataset.motion = "off";
+			}
+			setOn(allow);
+		};
 		sync();
 		reduce.addEventListener("change", sync);
+		const panels = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-scene]"),
+		);
+		function update() {
+			const panel = panels
+				.filter((el) => el.getBoundingClientRect().top <= innerHeight * 0.48)
+				.at(-1);
+			focus(panel?.dataset.scene ?? "home");
+		}
+		update();
 		addEventListener("scroll", update, { passive: true });
 		addEventListener("resize", update);
-		const frame = requestAnimationFrame(() => {
-			const c = document.createElement("canvas");
-			try {
-				const gl = c.getContext("webgl2");
-				if (gl) {
-					gl.getExtension("WEBGL_lose_context")?.loseContext();
-					enable(true);
-				} else fail(true);
-			} catch {
-				fail(true);
-			}
-		});
 		return () => {
-			cancelAnimationFrame(frame);
+			reduce.removeEventListener("change", sync);
 			removeEventListener("scroll", update);
 			removeEventListener("resize", update);
-			reduce.removeEventListener("change", sync);
 		};
 	}, []);
 	useEffect(() => {
-		if (!known) return;
 		const root = document.documentElement;
-		root.dataset.motion = on && !lost ? "on" : "off";
-		if (!on || lost) {
+		if (!enabled && !lost && root.dataset.motion === "on" && !restore.current)
+			return;
+		root.dataset.motion = enabled ? "on" : "off";
+		if (restore.current) {
+			const target = document.querySelector<HTMLElement>(
+				'[data-scene="' + restore.current + '"]',
+			);
+			if (target)
+				scrollTo(
+					0,
+					restore.current === "contact"
+						? document.documentElement.scrollHeight
+						: target.offsetTop,
+				);
+			restore.current = null;
+		}
+		if (!enabled) {
 			show(false);
+			delete root.dataset.ignite;
 			return;
 		}
 		const state = flight.current;
 		let alive = true,
 			stop: (() => void) | undefined;
-		import("./ember/scroll").then((m) => {
-			if (alive) stop = m.connect(state);
-		});
+		import("./ember/scroll")
+			.then((m) => {
+				if (alive) stop = m.connect(state);
+			})
+			.catch(() => fail(true));
 		return () => {
 			alive = false;
 			stop?.();
 		};
-	}, [known, on, lost]);
-	const motion = on && enabled && !lost;
+	}, [enabled, lost]);
+	function switchMotion() {
+		restore.current = active;
+		try {
+			localStorage.setItem("ember-motion", on ? "off" : "on");
+		} catch {}
+		setOn(!on);
+	}
 	return (
 		<>
 			<a className={s.skip} href="#about">
 				Skip to About
 			</a>
+			<Launch flight={flight.current} />
 			<header className={s.head}>
-				<a className={s.mark} aria-label="Chetan Tupe home" href="#home">
+				<a className={s.mark} aria-label={p.name + " home"} href="#home">
 					<Mark />
 				</a>
 				<nav aria-label="Main">
-					<a href="#home" aria-current={!about ? "location" : undefined}>
-						Home
-					</a>
-					<a href="#about" aria-current={about ? "location" : undefined}>
-						About
-					</a>
-					<a href={p.featured.url}>
-						{p.featured.title} <Arrow />
-					</a>
+					{links.map((label) => (
+						<a
+							href={"#" + label.toLowerCase()}
+							key={label}
+							aria-current={
+								(active === "life"
+									? "about"
+									: ["index", "archive"].includes(active)
+										? "work"
+										: active) === label.toLowerCase()
+									? "location"
+									: undefined
+							}
+						>
+							{label}
+						</a>
+					))}
 				</nav>
-				<a
-					className={s.contact}
-					href={p.links.LinkedIn}
-					aria-label="Let’s talk on LinkedIn"
-				>
-					Let’s talk <Arrow />
+				<a className={s.contact} href="#contact">
+					Connect <Arrow down />
 				</a>
 			</header>
 			<main>
 				<div
 					className={s.stage}
-					data-ready={motion && ready}
+					data-ready={enabled && ready}
 					data-failed={lost}
-					data-inside={about}
 					aria-hidden="true"
 				>
 					<div className={s.haze} />
 					<div className={s.poster} />
-					{motion && (
+					{enabled && (
 						<Suspense fallback={null}>
 							<Scene
 								flight={flight.current}
@@ -151,99 +177,176 @@ function App() {
 						</Suspense>
 					)}
 				</div>
-				<section className={s.home} id="home" aria-label="Introduction">
-					<div className={s.bio}>
-						<div className={s.kicker}>
-							<i /> Full-stack developer
+				<div id="home" className={t.track} data-scene="home">
+					<section className={s.home} aria-label="Introduction">
+						<div className={s.bio}>
+							<div className={s.kicker}>
+								<i /> Full-stack developer
+							</div>
+							<h1 aria-label={p.name}>
+								<span>
+									<b>
+										{first.slice(0, 3)}
+										<span className={s.space}>{first.slice(3)}</span>
+									</b>
+								</span>{" "}
+								<span>
+									<b>
+										{last.slice(0, 1)}
+										<span className={s.space}>{last.slice(1)}</span>
+										<em>.</em>
+									</b>
+								</span>
+							</h1>
+							<p>{p.role}</p>
 						</div>
-						<h1 aria-label={p.name}>
+						<a className={s.cue} href="#about">
 							<span>
-								<b>
-									{first.slice(0, 3)}
-									<span className={s.space}>{first.slice(3)}</span>
-								</b>
-							</span>{" "}
-							<span>
-								<b>
-									{last.slice(0, 1)}
-									<span className={s.space}>{last.slice(1)}</span>
-									<em>.</em>
-								</b>
+								<Arrow down />
 							</span>
-						</h1>
-						<p>{p.role}</p>
-					</div>
-					<a className={s.cue} href="#about">
-						<span>
-							<Arrow down />
-						</span>
-						Scroll to explore
-					</a>
-				</section>
-				<section
-					id="about"
-					className={s.about}
-					tabIndex={-1}
-					aria-labelledby="about-title"
-				>
-					<div className={s.inner}>
-						<h2 className={s.kicker} id="about-title">
-							<i /> About me
+							Scroll to explore
+						</a>
+					</section>
+				</div>
+				<div className={t.track} id="about" data-scene="about">
+					<section
+						className={s.about}
+						tabIndex={-1}
+						aria-labelledby="about-title"
+					>
+						<div className={s.inner}>
+							<h2 className={s.kicker} id="about-title">
+								<i /> {p.location}
+							</h2>
+							<p className={s.statement}>
+								I’m {first}, a computer science student at{" "}
+								<strong>GECA.</strong>
+							</p>
+							<p className={s.detail}>{p.bio}</p>
+						</div>
+					</section>
+				</div>
+				<div className={t.track} id="life" data-scene="life">
+					<section className={t.life}>
+						<div className={t.copy}>
+							<span className={t.micro}>Beyond the screen</span>
+							<h2>
+								Campus
+								<br /> &amp; court<span>.</span>
+							</h2>
+							<p>
+								I’m {p.position} of {p.club}. {p.hobby}
+							</p>
+						</div>
+					</section>
+				</div>
+				<div className={t.track} id="tools" data-scene="tools">
+					<section className={t.tools}>
+						<div className={t.copy}>
+							<div className={t.micro}>My toolkit</div>
+							<h2>
+								What I<br /> build with<span>.</span>
+							</h2>
+							<ol>
+								{p.toolkit.map((group, i) => (
+									<li key={group.label} data-tool={i}>
+										<b>0{i + 1}</b>
+										<div>
+											<strong>{group.label}</strong>
+											<small>{group.tools}</small>
+										</div>
+									</li>
+								))}
+							</ol>
+						</div>
+						<div className={t.tags} aria-hidden="true">
+							{p.toolkit.map((g, i) => (
+								<span key={g.label} data-tool={i}>
+									0{i + 1} ── {g.label}
+								</span>
+							))}
+						</div>
+					</section>
+				</div>
+				<div className={t.track} id="index" data-scene="index">
+					<section className={t.interlude}>
+						<div>
+							<div className={t.micro}>From my GitHub</div>
+							<h2>
+								Selected
+								<br />
+								<em>work.</em>
+							</h2>
+						</div>
+					</section>
+				</div>
+				<Works />
+				<div className={t.track} id="archive" data-scene="archive">
+					<section className={t.archive}>
+						<div className={t.copy}>
+							<div className={t.micro}>More work</div>
+							<h2>
+								Beyond
+								<br />
+								the reel<span>.</span>
+							</h2>
+							<Credits />
+						</div>
+					</section>
+				</div>
+			</main>
+			<div className={t.track} data-scene="contact">
+				<div id="contact" className={t.target} />
+				<footer className={t.end}>
+					<div className={t.finalTitle}>
+						<div className={t.micro}>Get in touch</div>
+						<h2>
+							Let’s{" "}
+							<a href={p.links.LinkedIn}>
+								talk<span>.</span>
+								<Arrow />
+							</a>
 						</h2>
-						<p className={s.statement}>
-							I’m {first}, a computer science student at <strong>GECA.</strong>
-						</p>
-						<p className={s.detail}>
-							I built <a href={p.featured.url}>CtxBee</a> to help developers
-							switch tools without losing their conversations. I expect to
-							graduate in 2028 and I’m looking for a software engineering
-							internship.
-						</p>
-						<div className={s.actions}>
-							<a href={p.links.GitHub}>
-								GitHub <Arrow />
-							</a>
-							<a href={p.links.LeetCode}>
-								LeetCode <Arrow />
-							</a>
+					</div>
+					<div className={t.signature}>
+						<div className={t.links}>
+							{Object.entries(p.links).map(([name, url]) => (
+								<a key={name} href={url}>
+									{name} <Arrow />
+								</a>
+							))}
+							{data.resume && <a href={data.resume}>Résumé ↗</a>}
+						</div>
+						<div className={t.sign}>
+							<span>
+								{p.name} &nbsp; / &nbsp; {p.location}
+							</span>
+							<a href="#home">Back to top ↑</a>
 						</div>
 					</div>
-					<a className={s.cue} href="#home">
-						<span>
-							<Arrow down />
-						</span>
-						Back to top
-					</a>
-				</section>
-			</main>
+				</footer>
+			</div>
+			<div className={t.meter} data-meter="" aria-hidden="true" />
 			<button
 				type="button"
 				className={s.motion}
 				disabled={lost}
-				aria-label={on && !lost ? "Motion on" : "Motion off"}
-				aria-pressed={on && !lost}
-				onClick={() => {
-					try {
-						localStorage.setItem("ember-motion", on ? "off" : "on");
-					} catch {}
-					if (about)
-						requestAnimationFrame(() => {
-							window.scrollTo(0, document.documentElement.scrollHeight);
-						});
-					setOn(!on);
-				}}
+				aria-label={enabled ? "Motion on" : "Motion off"}
+				aria-pressed={enabled}
+				onClick={switchMotion}
 			>
 				<svg
 					viewBox="0 0 30 22"
 					width="30"
 					height="22"
 					aria-hidden="true"
+					fill="none"
 					stroke="currentColor"
 					strokeWidth="1.7"
 				>
 					<path d="M1 11h4l4-8 6 16 5-13 4 5h5" />
 				</svg>
-				Motion {on && !lost ? "on" : "off"}
+				Motion {enabled ? "on" : "off"}
 			</button>
 		</>
 	);

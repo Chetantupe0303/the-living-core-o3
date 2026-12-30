@@ -379,18 +379,14 @@ h1 em {
 	font-size: 15px;
 	border-bottom: 1px solid #fff5;
 }
-:global(html[data-motion="on"]) .about {
-	margin-top: 45svh;
-}
 :global(html[data-motion="on"]) .bio {
-	transform: translate3d(0, calc(var(--away, 0) * 14vh), 0)
+	transform: translateY(calc(var(--away, 0) * -4vh))
 		scale(calc(1 - 0.08 * var(--away, 0)));
 	opacity: calc(1 - var(--away, 0));
 	transform-origin: left center;
 }
 :global(html[data-motion="on"]) .inner {
-	transform: translateY(calc((var(--return, 1) - 1) * 17vh))
-		scale(calc(0.83 + var(--return, 1) * 0.17));
+	transform: scale(calc(0.81 + var(--return, 1) * 0.19));
 	opacity: var(--return, 1);
 }
 :global(html[data-motion="on"]) .inner:focus-within {
@@ -461,9 +457,6 @@ a:hover svg,
 	.head nav {
 		gap: 20px;
 		left: 44%;
-	}
-	.head nav a:last-child {
-		display: none;
 	}
 	.head nav a[aria-current]:before {
 		width: 5px;
@@ -587,9 +580,6 @@ a:hover svg,
 	}
 }
 @media (max-width: 600px) and (orientation: landscape) {
-	.head nav a:last-child {
-		display: none;
-	}
 	.head nav {
 		left: 44%;
 	}
@@ -642,34 +632,8 @@ a:hover svg,
 	background: #08090be0;
 	opacity: var(--flyby, 0);
 }
-@media (max-width: 700px) and (orientation: portrait),
-	(max-width: 980px) and (max-aspect-ratio: 4 / 5) {
-	:global(html[data-motion="on"]) .bio {
-		transform: translate3d(0, calc(var(--away, 0) * 4vh), 0);
-	}
-	:global(html[data-motion="on"]) .inner {
-		transform: translateY(calc((var(--return, 1) - 1) * 24vh))
-			scale(calc(0.83 + var(--return, 1) * 0.17));
-	}
-}
-:global(html[data-motion="on"]) .home {
-	mask-image: linear-gradient(
-		to bottom,
-		transparent calc(var(--cut, 0px) + 66px),
-		black calc(var(--cut, 0px) + 95px)
-	);
-}
 .about:focus {
 	outline: none;
-}
-@media (max-height: 600px) and (orientation: landscape) {
-	:global(html[data-motion="on"]) .home {
-		mask-image: linear-gradient(
-			to bottom,
-			transparent calc(var(--cut, 0px) + 48px),
-			black calc(var(--cut, 0px) + 70px)
-		);
-	}
 }
 @media (max-width: 700px) and (orientation: portrait) {
 	.head,
@@ -699,15 +663,53 @@ a:hover svg,
 		font-size: 9.5svh;
 		margin-block: 9px;
 	}
-	:global(html[data-motion="on"]) .home {
-		mask-image: linear-gradient(
-			to bottom,
-			transparent calc(var(--cut, 0px) + 60px),
-			black calc(var(--cut, 0px) + 76px)
-		);
-	}
 	.detail {
 		font-size: 15px;
 		margin: 18px auto;
+	}
+}
+.head nav a[aria-current]:before {
+	top: calc(100% - 6px);
+	left: calc(50% - 3px);
+}
+:global(html[data-motion="on"]) .motion {
+	opacity: calc(1 - var(--ending, 0));
+	visibility: visible;
+}
+body:has(:global([data-scene="contact"]):focus-within) .motion {
+	display: none;
+}
+:global(html[data-motion="off"]) .motion {
+	background: #08090bc7;
+	border-radius: 40px;
+	padding-inline: 8px;
+}
+@media (max-width: 700px) and (orientation: portrait),
+	(max-width: 980px) and (max-aspect-ratio: 4 / 5) {
+	.head nav {
+		left: 42%;
+		gap: clamp(12px, 4vw, 30px);
+	}
+	.contact {
+		padding: 0 11px;
+		gap: 5px;
+	}
+}
+@media (max-width: 365px) {
+	.head nav {
+		gap: 11px;
+		font-size: 12px;
+	}
+	.contact {
+		padding-inline: 6px;
+		font-size: 12px;
+	}
+	.contact svg {
+		display: none;
+	}
+}
+@media (max-width: 600px) and (orientation: landscape) {
+	.head nav {
+		left: 45%;
 	}
 }
