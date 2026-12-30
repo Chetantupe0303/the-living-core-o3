@@ -1,6 +1,7 @@
 ﻿import { renderToString } from "react-dom/server";
 import App from "./App";
-import { profile as p } from "./content";
+import data from "./generated.json";
+const p = data.profile;
 export const html =
 	renderToString(<App />) +
 	'<script type="application/ld+json">' +

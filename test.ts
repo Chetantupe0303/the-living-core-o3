@@ -27,7 +27,9 @@ test("public assets and achievement order", async () => {
 		})
 			.png()
 			.toFile(dir + "/a.png");
-		fs.writeFileSync(dir + "/a.pdf", "%PDF-1.4\n%%EOF");
+		const pdf = await (await import("pdf-lib")).PDFDocument.create();
+		pdf.addPage();
+		fs.writeFileSync(dir + "/a.pdf", await pdf.save());
 		const base = {
 			published: true,
 			title: "DSP project",

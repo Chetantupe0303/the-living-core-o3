@@ -1,7 +1,8 @@
 ﻿import { useState, useRef, useEffect } from "react";
-import { profile as p, type Entry } from "./content";
+import type { Entry } from "./content";
 import generated from "./generated.json";
 import s from "./style.module.css";
+const p = generated.profile;
 const records: Omit<Entry, "published">[] = generated.items;
 const achievements = records.filter((x) => x.category === "Achievement");
 const nav = ["Work", "Experience", "Club", "Contact"];
@@ -27,12 +28,16 @@ function RecordRow({ item: x }: { item: (typeof records)[number] }) {
 			x.certificate
 		)
 	)
-		return <div className={s.row}>{title}</div>;
+		return (
+			<div id={x.slug} className={s.row}>
+				{title}
+			</div>
+		);
 	return (
 		<details id={x.slug} open={x.slug === "trinetra"}>
 			<summary>{title}</summary>
 			{x.date && <time>{x.date}</time>}
-			<p>{x.summary}</p>
+			{x.summary && <p>{x.summary}</p>}
 			{x.contribution && <p>{x.contribution}</p>}
 			{x.slug === "trinetra" && (
 				<p className={s.label}>Photo → Report → Status</p>
@@ -53,7 +58,14 @@ function RecordRow({ item: x }: { item: (typeof records)[number] }) {
 						modal.current?.showModal();
 					}}
 				>
-					<img src={im.file} alt={im.alt} width="104" loading="lazy" />
+					<img
+						src={im.file}
+						alt={im.alt}
+						width="104"
+						height="78"
+						style={{ objectFit: "cover" }}
+						loading="lazy"
+					/>
 				</button>
 			))}
 			{selected && (
@@ -183,11 +195,22 @@ function App() {
 	}, []);
 	useEffect(() => {
 		document.documentElement.dataset.motion = motion ? "on" : "off";
-	if(!motion)return;
-let active=true; let cleanup:(()=>void)|undefined;
-const id=requestAnimationFrame(()=>import("./motion").then(m=>{if(active)cleanup=m.start()}).catch(()=>{}))
-return ()=>{active=false;cancelAnimationFrame(id);cleanup?.()}
-}, [motion]);
+		if (!motion) return;
+		let active = true;
+		let cleanup: (() => void) | undefined;
+		const id = requestAnimationFrame(() =>
+			import("./motion")
+				.then((m) => {
+					if (active) cleanup = m.start();
+				})
+				.catch(() => {}),
+		);
+		return () => {
+			active = false;
+			cancelAnimationFrame(id);
+			cleanup?.();
+		};
+	}, [motion]);
 	return (
 		<>
 			<a className={s.skip} href="#main">
@@ -296,7 +319,7 @@ return ()=>{active=false;cancelAnimationFrame(id);cleanup?.()}
 							<a className={s.cta} href={f.url}>
 								Visit CtxBee <em>↗</em>
 							</a>{" "}
-							<small style={{display:"inline-block"}}>{f.status}</small>
+							<small style={{ display: "inline-block" }}>{f.status}</small>
 						</article>
 						<aside>
 							<Art i={1} />
@@ -326,7 +349,12 @@ return ()=>{active=false;cancelAnimationFrame(id);cleanup?.()}
 						<Art i={2} />
 						<div className={s.layers}>
 							{p.layers.map((l, i) => (
-								<button type="button" data-layer={i} key={l}>
+								<button
+									type="button"
+									data-layer={i}
+									onClick={(e) => e.currentTarget.focus()}
+									key={l}
+								>
 									{l}
 								</button>
 							))}

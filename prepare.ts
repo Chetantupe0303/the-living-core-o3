@@ -1,10 +1,10 @@
 ﻿import fs from "node:fs";
 import sharp from "sharp";
-import { entry, entries, resume } from "./src/content.ts";
+import { entry, entries, resume, profile } from "./src/content.ts";
 export async function publish(
 	input: unknown[],
 	approved = "approved",
-	out = "public",
+	out = ".cache/site",
 	pdf = resume,
 ) {
 	fs.mkdirSync(out, { recursive: true });
@@ -21,6 +21,13 @@ export async function publish(
 					!file.endsWith(".pdf") ||
 					!data.toString("ascii", 0, 5).startsWith("%PDF-") ||
 					!data.includes("%%EOF")
+				)
+					throw Error();
+				const { PDFDocument } = await import("pdf-lib");
+				if (
+					!(
+						await PDFDocument.load(data, { throwOnInvalidObject: true })
+					).getPageCount()
 				)
 					throw Error();
 				fs.writeFileSync(out + "/" + file, data);
@@ -64,10 +71,10 @@ export async function publish(
 	};
 }
 if (process.argv[1].endsWith("prepare.ts")) {
-	fs.rmSync("public", { recursive: true, force: true });
+	fs.rmSync(".cache/site", { recursive: true, force: true });
 	fs.writeFileSync(
 		"src/generated.json",
-		JSON.stringify(await publish(entries)),
+		JSON.stringify({ profile, ...(await publish(entries)) }),
 	);
 	await (await import("./poster.ts")).generate();
 	for (const font of [
@@ -77,7 +84,7 @@ if (process.argv[1].endsWith("prepare.ts")) {
 	]) {
 		fs.copyFileSync(
 			"node_modules/" + font + "/LICENSE",
-			"public/" + font.split("/")[1] + "-LICENSE.txt",
+			".cache/site/" + font.split("/")[1] + "-LICENSE.txt",
 		);
 	}
 }

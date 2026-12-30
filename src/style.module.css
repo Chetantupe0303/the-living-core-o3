@@ -646,15 +646,153 @@ aside {
 		transition: none !important;
 	}
 }
-canvas{position:fixed;pointer-events:none;top:0;left:0;z-index:2;opacity:0;transition:opacity .18s}
-:global(html[data-gpu=on]) canvas{opacity:1}
-:global(html[data-gpu=on]) [data-live] img{opacity:0;transition:opacity .18s}
-:global(html[data-motion=on]:not([data-slow])) .art img{transform:rotate(var(--tilt,0deg))}
-@keyframes rise{from{transform:translateY(12px)}}
-:global(html[data-motion=on]) h1 b{animation:rise .52s cubic-bezier(.22,1,.36,1) backwards}
-:global(html[data-motion=on]) h1 span+span b{animation-delay:65ms}
-:global(html[data-motion=on]) h1{transform:translateY(calc(-18px * var(--pass,0)))}
-:global(html[data-motion=on]) [id=work] h2{clip-path:inset(0 calc(100% * (1 - var(--draw,1))) 0 0)}
-@keyframes draw{from{clip-path:inset(0 100% 0 0)}}
-:global(html[data-motion=on]) .demo strong{display:block;color:#ff957d;animation:draw .36s}
-@media(max-width:767px){:global(html[data-motion=on]) [id=work] h2{clip-path:none}}
+canvas {
+	position: fixed;
+	pointer-events: none;
+	top: 0;
+	left: 0;
+	z-index: 2;
+	opacity: 0;
+	transition: opacity 0.18s;
+}
+:global(html[data-gpu="on"]) canvas {
+	opacity: 1;
+}
+:global(html[data-gpu="on"]) [data-live] img {
+	opacity: 0;
+	transition: opacity 0.18s;
+}
+:global(html[data-motion="on"]:not([data-slow])) .art img {
+	transform: rotate(var(--tilt, 0deg));
+}
+@keyframes rise {
+	from {
+		transform: translateY(12px);
+	}
+}
+:global(html[data-motion="on"]) h1 b {
+	animation: rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+:global(html[data-motion="on"]) h1 span + span b {
+	animation-delay: 65ms;
+}
+:global(html[data-motion="on"]) h1 {
+	transform: translateY(calc(-18px * var(--pass, 0)));
+}
+:global(html[data-motion="on"]) [id="work"] h2 {
+	clip-path: inset(0 calc(100% * (1 - var(--draw, 1))) 0 0);
+}
+@keyframes draw {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+}
+:global(html[data-motion="on"]) .demo strong {
+	display: block;
+	color: #ff957d;
+	animation: draw 0.36s;
+}
+@media (max-width: 767px) {
+	:global(html[data-motion="on"]) [id="work"] h2 {
+		clip-path: none;
+	}
+}
+.art {
+	overflow: clip;
+	overflow-clip-margin: 0px;
+}
+.art:before {
+	inset: 92% 12% 0;
+}
+[id="club"] .art:before {
+	inset: 76% 12% 15%;
+}
+[id="contact"] .art:before {
+	inset: 80% 20% 12%;
+}
+[id="experience"] .art:before {
+	inset: 81% 21% 10%;
+}
+[id="home"] footer small:last-child {
+	opacity: calc(1 - var(--pass, 0));
+}
+[id="work"] .art:before {
+	display: none;
+}
+[id="work"]:before {
+	content: "";
+	position: absolute;
+	inset: -12px 0 auto;
+	height: 12px;
+	background: #121412;
+}
+[id="experience"]:before {
+	content: "";
+	position: absolute;
+	inset: -12px 0 auto;
+	height: 12px;
+	background: var(--paper);
+}
+@media (max-width: 767px) {
+	[id="work"] .cta {
+		margin-block: 6px 12px;
+	}
+	[id="work"] article > small:last-child {
+		margin-bottom: 8px;
+	}
+	[id="work"] .art {
+		background: linear-gradient(
+			165deg,
+			transparent 49%,
+			#ffffff08 50%,
+			transparent 51%
+		);
+	}
+}
+.art:before {
+	opacity: var(--shadow, 1);
+}
+
+footer a {
+	white-space: nowrap;
+}
+:global(html[data-motion="off"]) .art:before {
+	opacity: 1;
+}
+:global(html[data-motion="off"]) [id="home"] footer small:last-child {
+	opacity: 1;
+}
+@media (max-width: 767px) {
+	[id="contact"] footer small {
+		font-size: 10px;
+	}
+	[id="home"] .art:after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: #121412;
+		clip-path: inset(calc(100% - 100% * var(--pass, 0)) 0 0);
+	}
+	:global(html[data-motion="off"]) [id="home"] .art:after {
+		display: none;
+	}
+}
+
+@media (min-width: 1060px) and (min-height: 620px) {
+	:global(html[data-gpu="on"]) .list {
+		padding-right: 51vw;
+	}
+}
+@media (max-width: 767px) {
+	[id="home"] .art:after {
+		border-radius: 50%;
+		width: min(34svh, 100%);
+		margin: auto;
+	}
+}
+@media (min-width: 768px) and (max-height: 540px) {
+	.art {
+		min-height: 230px;
+	}
+}

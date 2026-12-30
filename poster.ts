@@ -72,9 +72,9 @@ function poster(k: number) {
 }
 export async function generate() {
 	for (let i = 0; i < 5; i++)
-		fs.writeFileSync("public/" + i + ".svg", poster(i));
+		fs.writeFileSync(".cache/site/" + i + ".svg", poster(i));
 	fs.writeFileSync(
-		"public/icon.svg",
+		".cache/site/icon.svg",
 		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M31 10a15 15 0 1 0 0 20" fill="none" stroke="#f04424" stroke-width="8"/></svg>',
 	);
 	await sharp(
@@ -85,5 +85,5 @@ export async function generate() {
 		),
 	)
 		.png()
-		.toFile("public/social.png");
+		.toFile(".cache/site/social.png");
 }
