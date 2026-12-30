@@ -66,3 +66,10 @@ test("public assets and achievement order", async () => {
 		fs.rmSync(dir, { recursive: true });
 	}
 });
+test("handoff anchors remain stationary while the surrounding leaves pivot", () => {
+	for (const i of [5, 6])
+		assert.deepEqual(evaluate(1, i, 0), evaluate(1, i, (Math.PI * 32) / 180));
+	assert.notDeepEqual(evaluate(1, 3, 0), evaluate(1, 3, 0.5));
+	for (const n of [0, 2, 3, 4])
+		assert.deepEqual(evaluate(n, 3, 0), evaluate(n, 3, 0.5));
+});
