@@ -1,423 +1,250 @@
-﻿import { useState, useRef, useEffect } from "react";
-import type { Entry } from "./content";
-import generated from "./generated.json";
-import s from "./style.module.css";
-const p = generated.profile;
-const records: Omit<Entry, "published">[] = generated.items;
-const achievements = records.filter((x) => x.category === "Achievement");
-const nav = ["Work", "Experience", "Club", "Contact"];
-const { links, featured: f, demo: d } = p;
-function RecordRow({ item: x }: { item: (typeof records)[number] }) {
-	const [photo, set] = useState(0);
-	const modal = useRef<HTMLDialogElement>(null);
-	const images = x.images ?? [];
-	const selected = images[photo];
-	const title = (
-		<>
-			<strong>{x.title}</strong> <small>{x.category}</small>
-		</>
-	);
-	if (
-		!(
-			x.summary ||
-			x.contribution ||
-			x.date ||
-			x.technologies?.length ||
-			x.links?.length ||
-			images.length ||
-			x.certificate
-		)
-	)
-		return (
-			<div id={x.slug} className={s.row}>
-				{title}
-			</div>
-		);
+﻿import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import data from "./generated.json";
+import s from "./ember/scene.module.css";
+import { makeFlight } from "./ember/flight";
+
+const Scene = lazy(() => import("./ember/Core"));
+const { profile: p } = data;
+function Arrow({ down = false }: { down?: boolean }) {
 	return (
-		<details id={x.slug} open={x.slug === "trinetra"}>
-			<summary>{title}</summary>
-			{x.date && <time>{x.date}</time>}
-			{x.summary && <p>{x.summary}</p>}
-			{x.contribution && <p>{x.contribution}</p>}
-			{x.slug === "trinetra" && (
-				<p className={s.label}>Photo → Report → Status</p>
-			)}
-			{x.technologies?.join(" · ")}
-			{x.links?.map((a) => (
-				<a key={a.url} href={a.url}>
-					{a.label} ↗
-				</a>
-			))}
-			{x.certificate && <a href={x.certificate}>View certificate (PDF)</a>}
-			{images.map((im, i) => (
-				<button
-					type="button"
-					key={im.file}
-					onClick={() => {
-						set(i);
-						modal.current?.showModal();
-					}}
-				>
-					<img
-						src={im.file}
-						alt={im.alt}
-						width="104"
-						height="78"
-						style={{ objectFit: "cover" }}
-						loading="lazy"
-					/>
-				</button>
-			))}
-			{selected && (
-				<dialog aria-label={x.title} ref={modal}>
-					<button type="button" onClick={() => modal.current?.close()}>
-						Close ×
-					</button>
-					<img src={selected.file} alt={selected.alt} />
-					{selected.caption}
-					{images.length > 1 && (
-						<div>
-							<button
-								type="button"
-								onClick={() => set((photo + images.length - 1) % images.length)}
-							>
-								Previous
-							</button>{" "}
-							<button
-								type="button"
-								onClick={() => set((photo + 1) % images.length)}
-							>
-								Next
-							</button>
-						</div>
-					)}
-				</dialog>
-			)}
-		</details>
+		<svg
+			viewBox="0 0 24 24"
+			width="19"
+			height="19"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.6"
+			aria-hidden="true"
+		>
+			<path d={down ? "M12 2v19M4 13l8 8 8-8" : "M5 19 19 5M5 5h14v14"} />
+		</svg>
 	);
 }
-function Art({ i }: { i: number }) {
+function Mark() {
 	return (
-		<div className={s.art} data-art={i}>
-			<img src={"/" + i + ".svg"} alt="" />
-		</div>
-	);
-}
-function Demo() {
-	const [step, set] = useState(0);
-	return (
-		<div className={s.demo} data-step={step}>
-			<small>Interactive explanation · local simulation</small>
-			<div className={s.tools}>
-				{["Review", "Switch", "Preview next request", "Reset"].map((t, i) => (
-					<button
-						type="button"
-						key={t}
-						aria-pressed={i < 3 ? step === i : undefined}
-						onClick={() => set(i % 3)}
-					>
-						{t}
-					</button>
-				))}
-			</div>
-			<div aria-live="polite">
-				<b>
-					{d.folder} · {f.tools[step ? 1 : 0]}
-				</b>{" "}
-				<small>2 exchanges</small>
-				{d.notes.map((n) => (
-					<div key={n}>﹘ {n}</div>
-				))}
-				{step === 2 && <strong>↳ {d.request}</strong>}
-				<p>{d.steps[step]}</p>
-			</div>
-			<noscript>
-				<ol>
-					{d.steps.map((line, i) => (
-						<li key={line}>
-							{["Review", "Switch to Copilot", "Preview · " + d.request][i]} —{" "}
-							{line}
-						</li>
-					))}
-				</ol>
-			</noscript>
-		</div>
+		<svg
+			role="presentation"
+			aria-hidden="true"
+			viewBox="0 0 78 48"
+			width="66"
+			fill="currentColor"
+		>
+			<path d="M44 3H25C13 3 3 13 3 25s9 20 21 20h9l7-10H25c-6 0-11-4-11-10s5-12 12-12h11z" />
+			<path d="M48 3h29l-7 10H58L46 45H35l12-32h-6z" />
+		</svg>
 	);
 }
 function App() {
-	const [menu, toggle] = useState(false);
-	const [motion, change] = useState(false);
-	const trigger = useRef<HTMLButtonElement>(null);
+	const [on, setOn] = useState(false);
+	const [known, check] = useState(false);
+	const [ready, show] = useState(false);
+	const [about, setAbout] = useState(false);
+	const [enabled, enable] = useState(false);
+	const [lost, fail] = useState(false);
+	const flight = useRef(makeFlight());
+	const [first, last] = p.name.split(" ");
 	useEffect(() => {
-		const pref = matchMedia("(prefers-reduced-motion: reduce)");
+		const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 		function sync() {
-			let on = !pref.matches;
+			let mode = true;
 			try {
-				on = on && localStorage.getItem("motion") !== "off";
+				mode = localStorage.getItem("ember-motion") !== "off";
 			} catch {}
-			change(on);
+			setOn(mode && !reduce.matches);
+			check(true);
 		}
+		function update() {
+			setAbout(
+				window.scrollY >=
+					(document.documentElement.scrollHeight - innerHeight) * 0.49,
+			);
+		}
+		update();
 		sync();
-		pref.addEventListener("change", sync);
-		function close(e: KeyboardEvent) {
-			if (
-				e.key === "Escape" &&
-				trigger.current?.getAttribute("aria-expanded") === "true"
-			) {
-				toggle(false);
-				trigger.current.focus();
+		reduce.addEventListener("change", sync);
+		addEventListener("scroll", update, { passive: true });
+		addEventListener("resize", update);
+		const frame = requestAnimationFrame(() => {
+			const c = document.createElement("canvas");
+			try {
+				const gl = c.getContext("webgl2");
+				if (gl) {
+					gl.getExtension("WEBGL_lose_context")?.loseContext();
+					enable(true);
+				} else fail(true);
+			} catch {
+				fail(true);
 			}
-		}
-		function active() {
-			const ids = ["home", ...nav.map((x) => x.toLowerCase())];
-			const id = ids
-				.filter(
-					(id) =>
-						(document.getElementById(id)?.getBoundingClientRect().top ??
-							Infinity) <
-						innerHeight * 0.42,
-				)
-				.pop();
-			document.documentElement.dataset.scene = id;
-			for (const a of document.querySelectorAll("nav a"))
-				if (a.getAttribute("href") === "#" + id)
-					a.setAttribute("aria-current", "location");
-				else a.removeAttribute("aria-current");
-		}
-		active();
-		addEventListener("scroll", active, { passive: true });
-		addEventListener("keydown", close);
+		});
 		return () => {
-			pref.removeEventListener("change", sync);
-			removeEventListener("keydown", close);
-			removeEventListener("scroll", active);
+			cancelAnimationFrame(frame);
+			removeEventListener("scroll", update);
+			removeEventListener("resize", update);
+			reduce.removeEventListener("change", sync);
 		};
 	}, []);
 	useEffect(() => {
-		document.documentElement.dataset.motion = motion ? "on" : "off";
-		if (!motion) return;
-		let active = true;
-		let cleanup: (() => void) | undefined;
-		const id = requestAnimationFrame(() =>
-			import("./motion")
-				.then((m) => {
-					if (active) cleanup = m.start();
-				})
-				.catch(() => {}),
-		);
+		if (!known) return;
+		const root = document.documentElement;
+		root.dataset.motion = on && !lost ? "on" : "off";
+		if (!on || lost) {
+			show(false);
+			return;
+		}
+		const state = flight.current;
+		let alive = true,
+			stop: (() => void) | undefined;
+		import("./ember/scroll").then((m) => {
+			if (alive) stop = m.connect(state);
+		});
 		return () => {
-			active = false;
-			cancelAnimationFrame(id);
-			cleanup?.();
+			alive = false;
+			stop?.();
 		};
-	}, [motion]);
+	}, [known, on, lost]);
+	const motion = on && enabled && !lost;
 	return (
 		<>
-			<a className={s.skip} href="#main">
-				Skip to content
+			<a className={s.skip} href="#about">
+				Skip to About
 			</a>
-			<header>
-				<a
-					href={String("#home")}
-					aria-label="Chetan Tupe home"
-					onClick={() => toggle(false)}
-				>
-					<svg
-						width="54"
-						height="38"
-						viewBox="0 0 54 38"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="6"
-						aria-hidden="true"
-					>
-						<path d="M26 5H18a14 14 0 1 0 9 25" />
-						<path d="M21 5H51M36 5V36" />
-					</svg>
-					<i />
+			<header className={s.head}>
+				<a className={s.mark} aria-label="Chetan Tupe home" href="#home">
+					<Mark />
 				</a>
-				<button
-					className={s.motion}
-					type="button"
-					aria-pressed={motion}
-					onClick={() => {
-						try {
-							localStorage.setItem("motion", motion ? "off" : "on");
-						} catch {}
-						change(!motion);
-					}}
-				>
-					Motion <span />
-				</button>
-				<button
-					className={s.menu}
-					ref={trigger}
-					type="button"
-					aria-expanded={menu}
-					aria-controls="links"
-					onClick={() => toggle(!menu)}
-				>
-					{menu ? "Close −" : "Menu +"}
-				</button>
-				<nav id="links" data-open={menu}>
-					{nav.map((t) => (
-						<a
-							key={t}
-							href={"#" + t.toLowerCase()}
-							onClick={() => toggle(false)}
-						>
-							{t}
-						</a>
-					))}
+				<nav aria-label="Main">
+					<a href="#home" aria-current={!about ? "location" : undefined}>
+						Home
+					</a>
+					<a href="#about" aria-current={about ? "location" : undefined}>
+						About
+					</a>
+					<a href={p.featured.url}>
+						{p.featured.title} <Arrow />
+					</a>
 				</nav>
+				<a
+					className={s.contact}
+					href={p.links.LinkedIn}
+					aria-label="Let’s talk on LinkedIn"
+				>
+					Let’s talk <Arrow />
+				</a>
 			</header>
-			<main id="main">
-				<section id="home">
-					<div className={s.spread}>
-						<div className={s.intro}>
-							<small>
-								<i /> {p.location}
-							</small>
-							<h1>
-								{p.name.split(" ").map((n) => (
-									<span key={n}>
-										<b>{n}</b>
-									</span>
-								))}
-							</h1>
-							<p>{p.role}</p>
-							<div>
-								{p.study}
-								<br />
-								{p.objective}
-							</div>
-							<div className={s.actions}>
-								<a className={s.cta} href="#work">
-									Explore CtxBee <em>↓</em>
-								</a>
-								<a href={links.LinkedIn}>LinkedIn ↗</a>
-							</div>
+			<main>
+				<div
+					className={s.stage}
+					data-ready={motion && ready}
+					data-failed={lost}
+					data-inside={about}
+					aria-hidden="true"
+				>
+					<div className={s.haze} />
+					<div className={s.poster} />
+					{motion && (
+						<Suspense fallback={null}>
+							<Scene
+								flight={flight.current}
+								ready={() => show(true)}
+								failed={() => fail(true)}
+							/>
+						</Suspense>
+					)}
+				</div>
+				<section className={s.home} id="home" aria-label="Introduction">
+					<div className={s.bio}>
+						<div className={s.kicker}>
+							<i /> Full-stack developer
 						</div>
-						<Art i={0} />
+						<h1 aria-label={p.name}>
+							<span>
+								<b>
+									{first.slice(0, 3)}
+									<span className={s.space}>{first.slice(3)}</span>
+								</b>
+							</span>{" "}
+							<span>
+								<b>
+									{last.slice(0, 1)}
+									<span className={s.space}>{last.slice(1)}</span>
+									<em>.</em>
+								</b>
+							</span>
+						</h1>
+						<p>{p.role}</p>
 					</div>
-					<footer>
-						<small>
-							<b>01</b> / 05
-						</small>
-						<span /> <small>Scroll to unfold ↓</small>
-						<small>Fig. 01 &nbsp; / &nbsp; The Living Core</small>
-					</footer>
+					<a className={s.cue} href="#about">
+						<span>
+							<Arrow down />
+						</span>
+						Scroll to explore
+					</a>
 				</section>
-				<section id="work">
-					<div className={s.spread}>
-						<article>
-							<small>01 — {f.category}</small>
-							<h2>{f.title}</h2>
-							<h3>{f.line}</h3>
-							<p>{f.description}</p>
-							<p>{f.tools.join(" · ")}</p>
-							<a className={s.cta} href={f.url}>
-								Visit CtxBee <em>↗</em>
-							</a>{" "}
-							<small style={{ display: "inline-block" }}>{f.status}</small>
-						</article>
-						<aside>
-							<Art i={1} />
-							<Demo />
-						</aside>
-					</div>
-					<div className={s.list}>
-						<small>02 / Additional work</small>
-						{records
-							.filter((x) => x.category !== "Achievement")
-							.map((x) => (
-								<RecordRow key={x.slug} item={x} />
-							))}
-						<a href={links.GitHub}>Explore GitHub ↗</a>
-					</div>
-				</section>
-				<section id="experience" className={s.spread}>
-					<article>
-						<small>03 / Experience</small>
-						<h2>{p.internship}</h2>
-						<h3>{p.duration}</h3>
-						<p>{p.experience}</p>
-						<p>REST APIs · {p.skills.slice(0, 5).join(" · ")}</p>
-						<p>{p.degree}</p>
-					</article>
-					<aside>
-						<Art i={2} />
-						<div className={s.layers}>
-							{p.layers.map((l, i) => (
-								<button
-									type="button"
-									data-layer={i}
-									onClick={(e) => e.currentTarget.focus()}
-									key={l}
-								>
-									{l}
-								</button>
-							))}
-						</div>
-					</aside>
-				</section>
-				<section id="club" className={s.spread}>
-					<Art i={3} />
-					<article>
-						<small>04 / Leadership</small>
-						<h2>{p.lead}</h2>
-						<p>
-							I’m {p.position} of {p.club}.
+				<section
+					id="about"
+					className={s.about}
+					tabIndex={-1}
+					aria-labelledby="about-title"
+				>
+					<div className={s.inner}>
+						<h2 className={s.kicker} id="about-title">
+							<i /> About me
+						</h2>
+						<p className={s.statement}>
+							I’m {first}, a computer science student at <strong>GECA.</strong>
 						</p>
-						{achievements.length > 0 && (
-							<>
-								<h3>Achievements</h3>
-								{achievements.map((x) => (
-									<RecordRow key={x.slug} item={x} />
-								))}
-							</>
-						)}
-						<p>{p.hobby}</p>
-					</article>
-				</section>
-				<section id="contact">
-					<div className={s.spread}>
-						<article>
-							<small>05 / Contact</small>
-							<h2>{p.contact}</h2>
-							<a
-								className={s.wave}
-								href={links.LinkedIn}
-								aria-label={p.invitation}
-							>
-								{Array.from(p.invitation).map((l, i) => (
-									<span
-										aria-hidden="true"
-										key={String(i) + l}
-										style={{ animationDelay: i * 20 + "ms" }}
-									>
-										{l}
-									</span>
-								))}
+						<p className={s.detail}>
+							I built <a href={p.featured.url}>CtxBee</a> to help developers
+							switch tools without losing their conversations. I expect to
+							graduate in 2028 and I’m looking for a software engineering
+							internship.
+						</p>
+						<div className={s.actions}>
+							<a href={p.links.GitHub}>
+								GitHub <Arrow />
 							</a>
-							<div className={s.actions}>
-								<a href={links.GitHub}>GitHub ↗</a>
-								<a href={links.LeetCode}>LeetCode ↗</a>
-								{generated.resume && (
-									<a href={generated.resume}>Résumé (PDF)</a>
-								)}
-							</div>
-						</article>
-						<Art i={4} />
+							<a href={p.links.LeetCode}>
+								LeetCode <Arrow />
+							</a>
+						</div>
 					</div>
-					<footer>
-						<small>
-							{p.name} · {p.location}
-						</small>
-						<a href="#home">Back to top ↑</a>
-					</footer>
+					<a className={s.cue} href="#home">
+						<span>
+							<Arrow down />
+						</span>
+						Back to top
+					</a>
 				</section>
 			</main>
+			<button
+				type="button"
+				className={s.motion}
+				disabled={lost}
+				aria-label={on && !lost ? "Motion on" : "Motion off"}
+				aria-pressed={on && !lost}
+				onClick={() => {
+					try {
+						localStorage.setItem("ember-motion", on ? "off" : "on");
+					} catch {}
+					if (about)
+						requestAnimationFrame(() => {
+							window.scrollTo(0, document.documentElement.scrollHeight);
+						});
+					setOn(!on);
+				}}
+			>
+				<svg
+					viewBox="0 0 30 22"
+					width="30"
+					height="22"
+					aria-hidden="true"
+					stroke="currentColor"
+					strokeWidth="1.7"
+				>
+					<path d="M1 11h4l4-8 6 16 5-13 4 5h5" />
+				</svg>
+				Motion {on && !lost ? "on" : "off"}
+			</button>
 		</>
 	);
 }

@@ -76,10 +76,22 @@ if (process.argv[1].endsWith("prepare.ts")) {
 		"src/generated.json",
 		JSON.stringify({ profile, ...(await publish(entries)) }),
 	);
-	await (await import("./poster.ts")).generate();
+	for (const file of ["core.webp", "social.png", "icon.svg"]) {
+		if (fs.existsSync("art/" + file))
+			fs.copyFileSync("art/" + file, ".cache/site/" + file);
+	}
+	const noise = Buffer.alloc(160 * 160);
+	let seed = 6245;
+	for (let i = 0; i < noise.length; i++) {
+		seed = Math.imul(seed, 1664525) + 1013904223;
+		noise[i] = seed >>> 25;
+	}
+	await sharp(noise, { raw: { width: 160, height: 160, channels: 1 } })
+		.png()
+		.toFile(".cache/site/grain.png");
 	for (const font of [
 		"@fontsource-variable/inter",
-		"@fontsource-variable/bricolage-grotesque",
+		"@fontsource-variable/manrope",
 		"@fontsource/ibm-plex-mono",
 	]) {
 		fs.copyFileSync(
