@@ -74,7 +74,7 @@ test("handoff anchors remain stationary while the surrounding leaves pivot", () 
 		assert.deepEqual(evaluate(n, 3, 0), evaluate(n, 3, 0.5));
 });
 
-import { trajectory } from "./src/ember/flight.ts";
+import { orbitPose, trajectory } from "./src/ember/flight.ts";
 import { ribbons, cloud } from "./src/ember/form.ts";
 test("the camera aligns before clearing the iris and reverses exactly", () => {
 	for (const portrait of [false, true]) {
@@ -118,4 +118,27 @@ test("both mesh budgets keep the bore open and sample the same surface", () => {
 		),
 	);
 	for (const geometry of [...meshes, ...particles]) geometry.dispose();
+});
+test("the project orbit lands on each card and reverses continuously", () => {
+	for (const n of [1, 2, 5, 7, 15]) {
+		for (let i = 0; i < n; i++) {
+			assert.deepEqual(orbitPose((i + 0.5) / n, n), { index: i, turn: i });
+			if (i) {
+				const left = orbitPose((i - 0.00001) / n, n);
+				const right = orbitPose((i + 0.00001) / n, n);
+				assert.equal(left.index, i - 1);
+				assert.equal(right.index, i);
+				assert.ok(Math.abs(right.turn - left.turn) < 0.0001);
+			}
+		}
+		let last = n - 1;
+		for (let frame = 1000; frame >= 0; frame--) {
+			const { turn, index } = orbitPose(frame / 1000, n);
+			assert.ok(
+				turn <= last && turn >= 0 && Math.abs(turn - index) <= 0.500001,
+			);
+			last = turn;
+		}
+		assert.equal(last, 0);
+	}
 });

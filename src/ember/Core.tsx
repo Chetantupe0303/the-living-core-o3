@@ -5,12 +5,13 @@ import {
 	AdditiveBlending,
 	BackSide,
 	DoubleSide,
+	Vector3,
 	type Group,
 	type Mesh,
 	type PerspectiveCamera as Camera,
 } from "three";
 import { cloud, ribbons } from "./form";
-import { trajectory, type Flight } from "./flight";
+import { trajectory, range, type Flight } from "./flight";
 import {
 	fragment,
 	vertex,
@@ -50,6 +51,13 @@ function Eye({ flight, ready, failed }: Props) {
 			birth: { value: 0 },
 			screen: { value: 9 },
 			darkness: { value: 0 },
+			burst: { value: 0 },
+			layers: { value: 0 },
+			orbit: { value: 0 },
+			sheet: { value: 0 },
+			panel: { value: new Vector3() },
+			pulse: { value: 0 },
+			horizon: { value: 0 },
 		}),
 		[],
 	);
@@ -77,7 +85,7 @@ function Eye({ flight, ready, failed }: Props) {
 			const b = budget.current;
 			const moving =
 				Math.abs(flight.x - px) + Math.abs(flight.y - py) > 0.001 ||
-				flight.progress !== previous ||
+				flight.scroll !== previous ||
 				innerWidth !== w ||
 				innerHeight !== h;
 			if (moving) interacted = time;
@@ -104,7 +112,7 @@ function Eye({ flight, ready, failed }: Props) {
 				}
 			}
 			b.last = time;
-			previous = flight.progress;
+			previous = flight.scroll;
 			px = flight.x;
 			py = flight.y;
 			w = innerWidth;
@@ -128,38 +136,109 @@ function Eye({ flight, ready, failed }: Props) {
 		if (began.current === -1)
 			began.current = clock.elapsedTime - (t > 0.01 ? 2 : 0);
 		const time = clock.elapsedTime - began.current;
-		const a = Math.min(1, time / 1.64 + t * 3);
+		const intro = flight.intro ? 1 - range(1.52, 2.86, time) : 0;
+		const a = flight.intro ? Math.min(1, time / 1.95) : 1;
+		const { life, tools, split, index, work, orbit, archive, contact, final } =
+			flight;
+		const after = 1 - life;
+		const passage = frame.open * after;
+		const dispersion = tools * (1 - index);
+		const backdrop = work * (1 - archive);
+		const land = range(0.01, 0.95, final);
+		uniform.burst.value = dispersion;
+		uniform.layers.value = split;
+		uniform.orbit.value = backdrop;
+		uniform.sheet.value = flight.sheet;
+		uniform.panel.value.set(
+			flight.screenWidth / w,
+			flight.screenHeight / h,
+			1 - (2 * flight.screenY) / h,
+		);
+		uniform.pulse.value =
+			life * (1 - tools) + index * (1 - work) + archive * (1 - contact);
+		uniform.horizon.value = contact;
 		uniform.birth.value = a;
-		uniform.passage.value = frame.open;
+		uniform.passage.value = passage;
 		uniform.time.value = time;
 		uniform.screen.value =
 			Math.min(12, Math.max(w, h) * 0.008) * gl.getPixelRatio();
-		uniform.darkness.value = frame.about;
+		uniform.darkness.value =
+			frame.about * after +
+			(0.91 - 0.85 * flight.sheet) * backdrop +
+			0.21 * contact;
 		const ratio = mobile
 			? Math.min(0.896 * w, 0.421 * h)
 			: Math.min(0.479 * w, 0.783 * h);
 		const x = mobile ? w * 0.51 : w * 0.709;
 		const y = mobile ? h * 0.704 : h * 0.5;
-		camera.position.z = frame.z;
-		camera.zoom =
+		camera.position.z =
+			frame.z * after +
+			life * (9.4 - 2.4 * index * (1 - work) - 2.1 * backdrop);
+		const dx = mobile ? 0 : w * 0.218,
+			dy = mobile ? h * 0.188 : 0;
+		const shift = (1 - frame.center) * (1 - intro);
+		const side =
+			-life + 2 * tools - index - work * 0.12 + archive * 1.12 - contact;
+		const offsetX = (w / 2 - x) * shift - dx * side;
+		const offsetY =
+			(h / 2 - y) * shift -
+			dy * (life - index + archive - contact) -
+			contact * h * (0.02 + 0.18 * land) -
+			(mobile ? dispersion * h * (h < 705 ? 0.049 : 0.025) : 0);
+		const normal =
 			(ratio / h / 0.817) * (1 - frame.center) +
 			(mobile ? 0.82 : 1) * frame.center;
-		camera.setViewOffset(
-			w,
-			h,
-			(w / 2 - x) * (1 - frame.center),
-			(h / 2 - y) * (1 - frame.center),
-			w,
-			h,
-		);
+		const localSize =
+			(mobile ? Math.min(0.83 * w, 0.384 * h) : Math.min(0.48 * w, 0.79 * h)) /
+			h /
+			0.817;
+		const ring =
+			localSize * (1 - (mobile && h < 705 ? 0.39 : 0.28) * dispersion);
+		const fill = mobile ? 0.86 : 1.17;
+		const zoom =
+			normal * after +
+			life * ring +
+			(index - archive) * (fill - ring) +
+			contact * ((mobile ? 0.57 : 1.32) - ring + land * (mobile ? 0.29 : 0.7));
+		camera.zoom =
+			zoom * (1 - intro) +
+			intro *
+				Math.min(0.75, (w / h) * 0.71) *
+				(0.6 + 0.64 * range(0, 1.82, time));
+		camera.setViewOffset(w, h, offsetX, offsetY, w, h);
 		camera.updateProjectionMatrix();
-		const u = 1 - frame.align;
+		const u = (1 - frame.align) * (1 - intro);
+		const turn =
+			life * 1.22 - tools * 1.4 + split * 0.67 - index * 0.54 + orbit * 5.4;
 		root.rotation.set(
-			(0.29 + flight.y * 0.19 + Math.cos(time * 0.36) * 0.052) * u,
-			(-0.45 + flight.x * 0.24 + Math.sin(time * 0.4) * 0.055) * u,
-			-0.32 + time * 0.024 + frame.entry * 0.91 + (1 - a) * 0.62,
+			(0.29 + flight.y * 0.19 + Math.cos(time * 0.36) * 0.052) * u +
+				life * 0.54 +
+				tools * 0.6 -
+				index * 1.14 +
+				backdrop * (0.21 * Math.sin(orbit * 6.28)) +
+				0.18 * archive * (1 - contact) +
+				contact * (0.27 + 0.99 * land),
+			(-0.45 + flight.x * 0.24 + Math.sin(time * 0.4) * 0.055) * u +
+				life * 0.52 -
+				tools * 0.58 +
+				index * 0.06 +
+				backdrop * 0.21 * Math.cos(orbit * 12.56) -
+				0.45 * archive * (1 - contact),
+			-0.32 +
+				time * 0.024 +
+				frame.entry * 0.91 +
+				(1 - a) * 0.62 +
+				turn +
+				contact * 1.42 +
+				land * 1.08,
 		);
-		halo.current.scale.setScalar(1 + frame.open * 0.57);
+		halo.current.scale.setScalar(
+			(1 + passage * 0.57) *
+				(1 - 0.95 * dispersion) *
+				(1 - 0.95 * flight.sheet),
+		);
+		root.children[0].visible = root.children[1].visible = dispersion < 0.38;
+		root.children[root.children.length - 1].visible = tools < 0.14 && a > 0.15;
 	});
 	return (
 		<>

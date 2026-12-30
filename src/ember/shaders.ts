@@ -1,7 +1,8 @@
 ﻿export const vertex = `
 uniform float passage;
 uniform float birth;
-uniform float clock;
+uniform float burst,layers,orbit,pulse,horizon,time,sheet;
+uniform vec3 panel;
 attribute vec3 params;
 varying vec3 vn,vp,coord;
 void main(){
@@ -14,17 +15,33 @@ void main(){
  pos.xy=mat2(cos(a),-sin(a),sin(a),cos(a))*pos.xy;
  pos.xy*=1.+a*.49+passage*.42/r;
  pos.z+=a*2.5*cos(j*4.)+passage*.34*sin(j*.5236);
+ float group=floor(j/12.)-1.;
+ float offset=sin(j*2.62+time*.52);
+ float twist=burst*(group*(.62+layers*1.54)+offset*.075)+pulse*.42*sin(params.x*2.+time*.43);
+ pos.xy=mat2(cos(twist),sin(twist),-sin(twist),cos(twist))*pos.xy;
+ pos.xy*=1.+burst*(.09+.11*offset)+pulse*.15*cos(j*.523599+time*.51)+orbit*.09*sin(j*2.+time);
+ pos.z+=burst*(group*(1.25+layers*.76)+offset*.38)+pulse*.47*sin(j*.523599+time*.4);
+ pos.z*=1.-.54*horizon;
  vec4 mv=modelViewMatrix*vec4(pos,1.);
  vn=normalMatrix*normal;
  vp=mv.xyz;
  gl_Position=projectionMatrix*mv;
+ // Unroll 36 physical ribbons across the measured 16:9 poster. Work in
+ // projected space so the last edge also meets the button on tall screens.
+ if(sheet>0.){
+   float f=smoothstep(0.,1.,sheet*1.32-.31*fract(j*.381));
+   vec2 tile=vec2((params.x+1.5707963)/3.1415926-1.,(j+params.y)/18.-1.);
+   vec2 goal=tile*panel.xy + vec2(0.,panel.z);
+   goal.x+=.21*sin(j*1.46)*sin(3.141593*f);
+   gl_Position.xy=mix(gl_Position.xy,goal*gl_Position.w,f);
+ }
 }`;
 export const fragment = `
 varying vec3 vn,vp,coord;
 uniform float birth;
 uniform float passage;
 uniform float time;
-uniform float darkness;
+uniform float darkness,burst,layers,horizon;
 const vec3 orange=vec3(1.,.24,.035);
 const vec3 amber=vec3(1.,.46,.14);
 float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -74,12 +91,15 @@ void main(){
  col+=orange*band(u-1.62,.48)*max(0.,refl.z)*(.21+.25*seed);
  col+=vec3(.64,.68,.72)*(.018*grain+.022*(f-.5));
  col+=orange*(1.-smoothstep(.04,.18,mask))*.92;
- col*=1.-darkness*.68;
+ col*=1.-darkness*.85;
+ float selectLayer=1.-smoothstep(.45,1.,abs(floor(j/12.)-layers*2.));
+ col+=orange*burst*selectLayer*(.1+band(v-.05,.07)*.71+.4*band(u,.9));
+ col+=orange*horizon*(hot*.9+.18*band(v,.056));
  gl_FragColor=vec4(col,1.);
 }`;
 export const sparksVertex = `
 attribute vec3 seeds;
-uniform float time,birth,screen,passage;
+uniform float time,birth,screen,passage,burst,layers,orbit,horizon;
 varying float lit,alpha;
 void main(){
  float mass=smoothstep(0.,1.,birth*1.45-.42*seeds.x);
@@ -89,11 +109,14 @@ void main(){
  pos.xy=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*pos.xy;
  pos.xy*=1.+t*(.7+seeds.y)+passage*.35;
  pos.z+=t*6.*(seeds.x-.5);
+ pos.z+=burst*(seeds.x-.5)*6.;
+ pos.xy*=1.+orbit*.72+burst*.42;
+ pos.z*=1.-horizon*.84;
  vec4 mv=modelViewMatrix*vec4(pos,1.);
  gl_Position=projectionMatrix*mv;
  lit=seeds.x;
  alpha=seeds.z<.31?.62+.31*sin(seeds.y*41.+time*1.2):t+.12*step(.95,seeds.y);
- alpha*=.13+.77*seeds.y*seeds.y;
+ alpha*=.13+.77*seeds.y*seeds.y+t*.53;
  gl_PointSize=clamp((1.+3.*pow(seeds.x,10.))*screen/max(-mv.z,1.),1.,6.);
 }`;
 export const sparksFragment = `

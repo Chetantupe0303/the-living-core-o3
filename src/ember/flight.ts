@@ -6,9 +6,40 @@ export function ease(x: number) {
 export function range(a: number, b: number, x: number) {
 	return ease((x - a) / (b - a));
 }
+// Each stop has a hold around its centre and a smooth blend across the seam.
+export function orbitPose(progress: number, count: number) {
+	const pos = clamp(progress) * count;
+	const index = Math.min(count - 1, Math.floor(pos));
+	const turn = Math.min(
+		count - 1,
+		Math.max(
+			0,
+			Math.floor(pos) -
+				1 +
+				range(-0.32, 0.32, pos % 1) +
+				range(0.68, 1.32, pos % 1),
+		),
+	);
+	return { index, turn };
+}
 export function makeFlight() {
 	return {
+		scroll: 0,
 		progress: 0,
+		life: 0,
+		tools: 0,
+		split: 0,
+		index: 0,
+		work: 0,
+		orbit: 0,
+		sheet: 0,
+		screenWidth: 0,
+		screenHeight: 0,
+		screenY: 0,
+		archive: 0,
+		contact: 0,
+		final: 0,
+		intro: false,
 		x: 0,
 		y: 0,
 		draw: null as null | ((time: number) => void),
