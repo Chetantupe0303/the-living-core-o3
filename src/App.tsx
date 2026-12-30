@@ -183,7 +183,11 @@ function App() {
 	}, []);
 	useEffect(() => {
 		document.documentElement.dataset.motion = motion ? "on" : "off";
-	}, [motion]);
+	if(!motion)return;
+let active=true; let cleanup:(()=>void)|undefined;
+const id=requestAnimationFrame(()=>import("./motion").then(m=>{if(active)cleanup=m.start()}).catch(()=>{}))
+return ()=>{active=false;cancelAnimationFrame(id);cleanup?.()}
+}, [motion]);
 	return (
 		<>
 			<a className={s.skip} href="#main">
@@ -292,7 +296,7 @@ function App() {
 							<a className={s.cta} href={f.url}>
 								Visit CtxBee <em>↗</em>
 							</a>{" "}
-							<small>{f.status}</small>
+							<small style={{display:"inline-block"}}>{f.status}</small>
 						</article>
 						<aside>
 							<Art i={1} />
@@ -300,7 +304,7 @@ function App() {
 						</aside>
 					</div>
 					<div className={s.list}>
-						<small>02 / More work</small>
+						<small>02 / Additional work</small>
 						{records
 							.filter((x) => x.category !== "Achievement")
 							.map((x) => (

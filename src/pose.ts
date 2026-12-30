@@ -2,7 +2,7 @@
 const rad=Math.PI/180
 export const smooth=(n:number)=>{const x=Math.max(0,Math.min(n,1));return x*x*(3-2*x)}
 const home={hub:[.09,0,0],orientation:[-10,-17,-7],fan:280,radius:.56,pitch:0,twist:0,flare:1,light:1}
-export const poses=[home,{hub:[0,0,0],orientation:[9,0,-12],fan:432,radius:.72,pitch:1.65,twist:38,flare:.69,light:1.24},
+export const poses=[home,{hub:[0,0,0],orientation:[9,0,-12],fan:432,radius:.72,pitch:1.65,twist:-90,flare:.94,light:1.24},
 {hub:[0,0,0],orientation:[0,0,0],fan:0,radius:0,pitch:.55,twist:0,flare:1,light:1},
 {...home,hub:[0,0,0],orientation:[58,0,0],fan:330},{...home,flare:.7}]
 function target(k:number,i:number,pivot:number,lift:number[]){
@@ -24,10 +24,10 @@ export function evaluate(progress:number,i:number,pivot=0,lift:number[]=[]){
 }
 // u follows the brushed face, v crosses the rolled perimeter.
 export function surface(u:number,v:number,back=false){
- const w=(.144+.155*u)*(1-.13*Math.pow(2*u-1,12))
+ const w=(.157+.176*u)*(1-.13*Math.pow(2*u-1,12))
  return new V(.70*u-.018*v*v*(2*u-1),v*w+.21*u*u-.05*u,
- .09*v+.05*Math.sin(Math.PI*u)-.025*v*v-.022*v**12-(back?.072:0))
+ .118*v+.05*Math.sin(Math.PI*u)-.025*v*v-.022*v**12-(back?.072:0))
 }
 export type Leaf=ReturnType<typeof evaluate>
 export const point=(l:Leaf,v:V)=>v.multiply(l.scale).applyQuaternion(l.q).add(l.root)
-export const seam=(l:Leaf)=>point(l,new V(.035,0,.119))
+export const seam=(l:Leaf)=>point(l,new V(.035,0,.144))

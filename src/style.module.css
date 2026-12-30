@@ -646,3 +646,15 @@ aside {
 		transition: none !important;
 	}
 }
+canvas{position:fixed;pointer-events:none;top:0;left:0;z-index:2;opacity:0;transition:opacity .18s}
+:global(html[data-gpu=on]) canvas{opacity:1}
+:global(html[data-gpu=on]) [data-live] img{opacity:0;transition:opacity .18s}
+:global(html[data-motion=on]:not([data-slow])) .art img{transform:rotate(var(--tilt,0deg))}
+@keyframes rise{from{transform:translateY(12px)}}
+:global(html[data-motion=on]) h1 b{animation:rise .52s cubic-bezier(.22,1,.36,1) backwards}
+:global(html[data-motion=on]) h1 span+span b{animation-delay:65ms}
+:global(html[data-motion=on]) h1{transform:translateY(calc(-18px * var(--pass,0)))}
+:global(html[data-motion=on]) [id=work] h2{clip-path:inset(0 calc(100% * (1 - var(--draw,1))) 0 0)}
+@keyframes draw{from{clip-path:inset(0 100% 0 0)}}
+:global(html[data-motion=on]) .demo strong{display:block;color:#ff957d;animation:draw .36s}
+@media(max-width:767px){:global(html[data-motion=on]) [id=work] h2{clip-path:none}}
