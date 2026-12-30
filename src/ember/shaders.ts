@@ -137,7 +137,7 @@ void main(){
  float a=atan(p.y,p.x);
  float r=d-.334;
  float lines=0.;
- for(int i=0;i<7;i++){
+ if(abs(r)<.09)for(int i=0;i<7;i++){
  float j=float(i);
  float ripple=.008*sin(5.*a+time*.44+j*2.)+.009*cos(3.*a+j*4.-time*.22);
  lines+=.6*exp(-abs(r-ripple-.004*j)*225.);

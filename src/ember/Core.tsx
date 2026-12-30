@@ -73,6 +73,8 @@ function Eye({ flight, ready, failed }: Props) {
 		const announce = requestAnimationFrame(() => notify.current.ready());
 		const stop = () => notify.current.failed();
 		gl.domElement.addEventListener("webglcontextlost", stop);
+		let dynamicRatio = Math.min(gl.getPixelRatio(), 0.63);
+		let introActive = flight.intro;
 		let previous = -1,
 			px = 0,
 			py = 0,
@@ -84,34 +86,45 @@ function Eye({ flight, ready, failed }: Props) {
 		flight.draw = (time) => {
 			const b = budget.current;
 			const moving =
+				flight.intro ||
+				introActive !== flight.intro ||
 				Math.abs(flight.x - px) + Math.abs(flight.y - py) > 0.001 ||
 				flight.scroll !== previous ||
 				innerWidth !== w ||
 				innerHeight !== h;
 			if (moving) interacted = time;
 			if (b.still) {
-				if (!moving && time - interacted > 0.24) {
+				if (!moving && time - interacted > 0.42) {
 					if (restored) return;
 					restored = true;
 					gl.setPixelRatio(max);
 				} else if (restored) {
-					gl.setPixelRatio(Math.min(max, 0.63));
+					gl.setPixelRatio(dynamicRatio);
 					restored = false;
 				}
 			}
 			if (b.quality && !b.still && !moving && time - b.last < 0.033) return;
 			if (!b.still && b.last > 0 && time - began.current > 1.7) {
 				const delta = time - b.last;
-				b.slow = Math.max(0, b.slow + (delta > 0.044 ? 1 : -1));
+				// Sustained stalls need a smaller drawing buffer immediately.
+				b.slow = Math.max(
+					0,
+					b.slow + (delta > 0.145 ? 5 : delta > 0.044 ? 1 : -1),
+				);
 				if (b.slow >= 10) {
 					b.slow = 0;
 					b.quality++;
 					if (b.quality === 1) gl.setPixelRatio(Math.min(max, 0.82));
 					if (b.quality === 2) gl.setPixelRatio(Math.min(max, 0.63));
-					if (b.quality === 3) b.still = true;
+					if (b.quality === 3) {
+						b.still = true;
+						if (delta > 0.09) dynamicRatio = Math.min(dynamicRatio, 0.44);
+						gl.setPixelRatio(dynamicRatio);
+					}
 				}
 			}
 			b.last = time;
+			introActive = flight.intro;
 			previous = flight.scroll;
 			px = flight.x;
 			py = flight.y;
