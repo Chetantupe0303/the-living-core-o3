@@ -73,3 +73,49 @@ test("handoff anchors remain stationary while the surrounding leaves pivot", () 
 	for (const n of [0, 2, 3, 4])
 		assert.deepEqual(evaluate(n, 3, 0), evaluate(n, 3, 0.5));
 });
+
+import { trajectory } from "./src/ember/flight.ts";
+import { ribbons, cloud } from "./src/ember/form.ts";
+test("the camera aligns before clearing the iris and reverses exactly", () => {
+	for (const portrait of [false, true]) {
+		const route = Array.from({ length: 201 }, (_, i) =>
+			trajectory(i / 200, portrait),
+		);
+		for (let i = 200; i >= 0; i--) {
+			const frame = route[i];
+			assert.deepEqual(frame, trajectory(i / 200, portrait));
+			assert.ok(Object.values(frame).every(Number.isFinite));
+			if (i) assert.ok(frame.z <= route[i - 1].z);
+			if (frame.z < 2) {
+				assert.equal(frame.center, 1);
+				assert.equal(frame.align, 1);
+			}
+		}
+		assert.ok(route[0].z > 5 && route[200].z < 0);
+	}
+});
+test("both mesh budgets keep the bore open and sample the same surface", () => {
+	const meshes = [ribbons(true), ribbons(false)],
+		particles = [cloud(true), cloud(false)];
+	assert.ok(
+		meshes[0].attributes.position.count < meshes[1].attributes.position.count,
+	);
+	assert.ok(
+		particles[0].attributes.position.count <
+			particles[1].attributes.position.count,
+	);
+	for (const mesh of meshes) {
+		const p = mesh.attributes.position;
+		for (let i = 0; i < p.count; i++)
+			assert.ok(Math.hypot(p.getX(i), p.getY(i)) > 0.45);
+		assert.ok(mesh.attributes.normal.array.every(Number.isFinite));
+	}
+	assert.deepEqual(
+		particles[0].attributes.position.array,
+		particles[1].attributes.position.array.slice(
+			0,
+			particles[0].attributes.position.array.length,
+		),
+	);
+	for (const geometry of [...meshes, ...particles]) geometry.dispose();
+});

@@ -53,7 +53,9 @@ const audit = async (browser, engine, width, height) => {
 			key + " overflow",
 		);
 		if (width === 1440 || width === 390) {
-			await p.screenshot({ path: out + "/" + key + "-hero.png" });
+			await sharp(await p.screenshot())
+				.webp({ quality: 93 })
+				.toFile(out + "/" + key + "-hero.webp");
 			if (!phone) {
 				await p.mouse.move(1400, 50);
 				await wait(410);
@@ -68,7 +70,9 @@ const audit = async (browser, engine, width, height) => {
 				() => document.documentElement.scrollHeight - innerHeight - scrollY < 3,
 			);
 			await wait(440);
-			await p.screenshot({ path: out + "/" + key + "-about.png" });
+			await sharp(await p.screenshot())
+				.webp({ quality: 93 })
+				.toFile(out + "/" + key + "-about.webp");
 			console.log("about", p.url());
 			ensure(
 				await p.evaluate(
@@ -121,8 +125,8 @@ const audit = async (browser, engine, width, height) => {
 				},
 			})
 				.composite(frames)
-				.png()
-				.toFile(out + "/" + key + "-flight.png");
+				.webp({ quality: 93 })
+				.toFile(out + "/" + key + "-flight.webp");
 			await act("button[aria-pressed]");
 			await p.waitForFunction(() => document.querySelector("canvas") === null);
 			await p.reload();

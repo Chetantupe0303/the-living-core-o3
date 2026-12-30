@@ -12,8 +12,9 @@ try {
 			isMobile: width === 390,
 			hasTouch: width === 390,
 		});
-		await page.goto("http://localhost:4173/");
-		await page.waitForTimeout(1700);
+		await page.goto(process.env.PREVIEW_URL || "http://localhost:4180/");
+		await page.waitForSelector("[data-ready=true]");
+		await page.waitForTimeout(2000);
 		console.log(
 			width,
 			await page.evaluate(async () => {
@@ -37,7 +38,9 @@ try {
 					frames: samples.length,
 					median: samples[Math.floor(samples.length / 2)],
 					p95: samples[Math.floor(samples.length * 0.95)],
-					gpu: document.documentElement.dataset.gpu || "SVG",
+					gpu: document
+						.querySelector("[data-ready]")
+						?.getAttribute("data-ready"),
 				};
 			}),
 		);
