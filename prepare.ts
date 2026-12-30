@@ -1,39 +1,83 @@
-﻿import fs from 'node:fs'
-import sharp from 'sharp'
-import {entry,entries,resume} from './src/content.ts'
-export async function publish(input:unknown[],approved='approved',out='public',pdf=resume){
-fs.mkdirSync(out,{recursive:true})
-async function asset(file:string,isPDF=false){
- try{
- if(!/^[\w-]+\.[a-z]+$/.test(file)||fs.lstatSync(approved+'/'+file).isSymbolicLink())throw Error()
- const data=fs.readFileSync(approved+'/'+file)
- if(isPDF){
- if(!file.endsWith('.pdf')||!data.toString('ascii',0,5).startsWith('%PDF-')||!data.includes('%%EOF'))throw Error()
- fs.writeFileSync(out+'/'+file,data)
- }else{
- if(!/\.(png|jpe?g|webp)$/.test(file))throw Error()
- await sharp(data).rotate().resize({width:1800,withoutEnlargement:true}).toFile(out+'/'+file)
- }
- return '/'+file
- }catch{console.warn('Missing or invalid approved asset:',approved+'/'+file);return undefined}
+﻿import fs from "node:fs";
+import sharp from "sharp";
+import { entry, entries, resume } from "./src/content.ts";
+export async function publish(
+	input: unknown[],
+	approved = "approved",
+	out = "public",
+	pdf = resume,
+) {
+	fs.mkdirSync(out, { recursive: true });
+	async function asset(file: string, isPDF = false) {
+		try {
+			if (
+				!/^[\w-]+\.[a-z]+$/.test(file) ||
+				fs.lstatSync(approved + "/" + file).isSymbolicLink()
+			)
+				throw Error();
+			const data = fs.readFileSync(approved + "/" + file);
+			if (isPDF) {
+				if (
+					!file.endsWith(".pdf") ||
+					!data.toString("ascii", 0, 5).startsWith("%PDF-") ||
+					!data.includes("%%EOF")
+				)
+					throw Error();
+				fs.writeFileSync(out + "/" + file, data);
+			} else {
+				if (!/\.(png|jpe?g|webp)$/.test(file)) throw Error();
+				await sharp(data)
+					.rotate()
+					.resize({ width: 1800, withoutEnlargement: true })
+					.toFile(out + "/" + file);
+			}
+			return "/" + file;
+		} catch {
+			console.warn("Missing or invalid approved asset:", approved + "/" + file);
+			return undefined;
+		}
+	}
+	const seen = new Set();
+	const items = [];
+	for (const raw of input) {
+		const { published, ...item } = entry.parse(raw);
+		if (!published) continue;
+		if (seen.has(item.slug)) throw Error("Duplicate slug " + item.slug);
+		seen.add(item.slug);
+		item.images = (
+			await Promise.all(
+				(item.images ?? []).map(async (image) => ({
+					...image,
+					file: (await asset(image.file)) ?? "",
+				})),
+			)
+		).filter((i) => i.file);
+		if (item.certificate)
+			item.certificate = await asset(item.certificate, true);
+		items.push(item);
+	}
+	return {
+		items: items.sort(
+			(a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.order - b.order,
+		),
+		resume: pdf ? await asset(pdf, true) : null,
+	};
 }
-const seen=new Set()
-const items=[]
-for(const raw of input){
- const {published,...item}=entry.parse(raw)
- if(!published)continue
- if(seen.has(item.slug))throw Error('Duplicate slug '+item.slug)
- seen.add(item.slug)
- item.images=(await Promise.all((item.images??[]).map(async image=>({...image,file:await asset(image.file)??''})))).filter(i=>i.file)
- if(item.certificate)item.certificate=await asset(item.certificate,true)
- items.push(item)
-}
-return {items:items.sort((a,b)=>(b.date??'').localeCompare(a.date??'')||a.order-b.order),resume:pdf?await asset(pdf,true):null}
-}
-if(process.argv[1].endsWith('prepare.ts')){
-fs.rmSync('public',{recursive:true,force:true})
-fs.writeFileSync('src/generated.json',JSON.stringify(await publish(entries)))
-for(const font of ['@fontsource-variable/inter','@fontsource-variable/bricolage-grotesque','@fontsource/ibm-plex-mono']){
-fs.copyFileSync('node_modules/'+font+'/LICENSE','public/'+font.split('/')[1]+'-LICENSE.txt')
-}
+if (process.argv[1].endsWith("prepare.ts")) {
+	fs.rmSync("public", { recursive: true, force: true });
+	fs.writeFileSync(
+		"src/generated.json",
+		JSON.stringify(await publish(entries)),
+	);
+	await (await import("./poster.ts")).generate();
+	for (const font of [
+		"@fontsource-variable/inter",
+		"@fontsource-variable/bricolage-grotesque",
+		"@fontsource/ibm-plex-mono",
+	]) {
+		fs.copyFileSync(
+			"node_modules/" + font + "/LICENSE",
+			"public/" + font.split("/")[1] + "-LICENSE.txt",
+		);
+	}
 }
