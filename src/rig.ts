@@ -198,7 +198,9 @@ export function rig(canvas: HTMLCanvasElement, low: boolean) {
 	}
 	const spine = tube(0.051, signal, 0),
 		thread = tube(0.006, filament, 0.052);
-	let last = 0;
+	let last = 0,
+		previousFrame = "";
+	// Moving the canvas in CSS alone doesn't require another GPU submission.
 	return {
 		draw(
 			size: number,
@@ -211,10 +213,32 @@ export function rig(canvas: HTMLCanvasElement, low: boolean) {
 			intro: number,
 			mobile: boolean,
 			preview: number,
+			scrubbing: boolean,
 		) {
 			const px = Math.round(
-				Math.min(size * dpr, low ? 720 : t % 1 === 0 ? 1280 : 1024),
+				scrubbing
+					? mobile
+						? low
+							? 216
+							: 288
+						: low
+							? 320
+							: 480
+					: Math.min(size * dpr, low ? 720 : 1280),
 			);
+			const signature = [
+				px,
+				t,
+				pivot,
+				...lifts,
+				rx.toFixed(4),
+				ry.toFixed(4),
+				intro,
+				mobile,
+				preview,
+			].join();
+			if (previousFrame === signature) return;
+			previousFrame = signature;
 			if (last !== px) {
 				renderer.setSize(px, px, false);
 				last = px;

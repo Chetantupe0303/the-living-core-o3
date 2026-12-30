@@ -158,11 +158,13 @@ export function start() {
 						0.5,
 						Math.max(
 							0,
-							(center - pos - innerHeight * 0.13) / (innerHeight * 0.56),
+							(center - pos - innerHeight * (index === 1 ? 0.34 : 0.13)) /
+								(innerHeight * (index === 1 ? 0.32 : 0.56)),
 						),
 					);
 			else t = index;
 		}
+		if (Math.abs(t - Math.round(t)) < 0.002) t = Math.round(t);
 		if (link && index === 4 && t > 3.86) {
 			const hit = seam(evaluate(t, 6));
 			const box = link.getBoundingClientRect(),
@@ -228,6 +230,8 @@ export function start() {
 				}
 			}
 		}
+		if (index === 1 && t > 1 && pos > innerHeight * 0.16 && t < 1.28) t = 1;
+		if (Math.abs(t - Math.round(t)) < 0.002) t = Math.round(t);
 		const step = Number(demo?.dataset.step);
 		const target = step ? ((fine.matches ? 32 : 16) * Math.PI) / 180 : 0;
 		if (target !== previous) {
@@ -315,6 +319,7 @@ export function start() {
 					intro,
 					phone,
 					preview,
+					now - scrollTime < 90 && t % 1 !== 0,
 				);
 				doc.dataset.gpu = "on";
 			} catch {
