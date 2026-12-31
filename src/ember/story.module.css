@@ -1,4 +1,4 @@
-﻿/* The pages keep their natural reading order in still mode. */
+/* The pages keep their natural reading order in still mode. */
 .track,
 .reel {
 	position: relative;
@@ -18,8 +18,11 @@
 :global(html[data-motion="on"]) .track[data-scene="home"] {
 	min-height: 330svh;
 }
+:global(html[data-motion="on"][data-opening]) .track[data-scene="home"] {
+	min-height: 606svh;
+}
 :global(html[data-motion="on"]) .track[data-scene="tools"] {
-	min-height: 470svh;
+	min-height: 395svh;
 }
 :global(html[data-motion="on"]) .track[data-scene="index"] {
 	min-height: 215svh;
@@ -45,19 +48,7 @@
 :global(html[data-motion="on"]) .track[data-scene="about"] > section {
 	margin: 0;
 }
-:global(html[data-ignite="true"]) .track[data-scene="home"] {
-	visibility: hidden;
-}
-:global(html[data-ignite="true"]) .track h1 b {
-	animation: none;
-}
-:global(html[data-ignite="true"]) header,
-:global(html[data-ignite="true"]) button[aria-pressed] {
-	opacity: 0;
-	pointer-events: none;
-}
 .life,
-.tools,
 .interlude,
 .archive,
 .end {
@@ -90,7 +81,6 @@
 }
 .copy h2 span,
 .end span:not(.sign span),
-.tools li b,
 .interlude em {
 	color: var(--accent);
 }
@@ -120,76 +110,6 @@
 	background: var(--accent);
 	vertical-align: middle;
 	margin-right: 13px;
-}
-.tools ol {
-	list-style: none;
-	padding: 0;
-	margin: 3.5svh 0 0;
-}
-.tools li {
-	display: flex;
-	gap: 24px;
-	align-items: center;
-	padding: clamp(13px, 2svh, 27px) 0;
-	border-top: 1px solid #ffffff35;
-}
-.tools li b {
-	font:
-		14px Plex,
-		monospace;
-}
-.tools strong {
-	font:
-		600 clamp(21px, 1.7vw, 34px) Manrope,
-		Arial,
-		sans-serif;
-	letter-spacing: -0.035em;
-}
-.tools small {
-	display: block;
-	color: #b6b5b5;
-	font-size: clamp(14px, 1vw, 18px);
-	margin-top: 3px;
-}
-:global(html[data-motion="on"]) .tools li[data-lit] {
-	border-color: var(--accent);
-	transform: translateX(12px);
-}
-:global(html[data-motion="on"]) .tools li {
-	transition:
-		transform 0.28s,
-		border-color 0.28s;
-}
-.tags {
-	position: absolute;
-	left: 52%;
-	right: 5%;
-	inset-block: 23% 20%;
-	display: none;
-	align-items: flex-start;
-	justify-content: space-between;
-	flex-direction: column;
-	pointer-events: none;
-}
-:global(html[data-motion="on"]) .tags {
-	display: flex;
-}
-.tags span {
-	padding: 8px 12px;
-	background: #0a090ae6;
-	border: 1px solid #ffffff47;
-	font:
-		12px Plex,
-		monospace;
-	border-radius: 30px;
-	color: #d4d3d0;
-}
-.tags span:nth-child(2) {
-	align-self: flex-end;
-}
-.tags span[data-lit] {
-	border-color: var(--accent);
-	color: #ff8a58;
 }
 .interlude,
 .end {
@@ -624,8 +544,8 @@ body:has(.modal[open]) {
 :global(html[data-motion="off"]) .sign {
 	padding-bottom: 65px;
 }
-:global(html[data-motion="on"]) .track > .tools {
-	opacity: calc(var(--appear) * clamp(0, 4.3 - 5 * var(--u), 1));
+:global(html[data-motion="on"]) .track[data-scene="tools"] > section {
+	opacity: calc(var(--appear) * clamp(0, 4.1 - 5 * var(--u), 1));
 }
 :global(html[data-motion="on"]) .track > .life,
 :global(html[data-motion="on"]) .track > .archive {
@@ -664,18 +584,16 @@ body button[hidden] {
 }
 @media (max-width: 700px) and (orientation: portrait),
 	(max-width: 980px) and (max-aspect-ratio: 4 / 5) {
-	.track > section:not([aria-label]),
+	.track:not([data-scene="tools"]) > section:not([aria-label]),
 	.end {
 		padding: clamp(95px, 13svh, 140px) var(--edge) 75px;
 	}
 	.life,
-	.tools,
 	.archive {
 		justify-content: flex-start;
 		align-items: flex-start;
 	}
 	.life > .copy,
-	.tools > .copy,
 	.archive > .copy {
 		width: 100%;
 		max-width: 100%;
@@ -684,35 +602,9 @@ body button[hidden] {
 		font-size: clamp(47px, min(13.5vw, 8svh), 95px);
 		margin: 16px 0;
 	}
-	.tools h2 br {
-		display: none;
-	}
-	.tools h2 {
-		font-size: clamp(34px, 9.6vw, 72px);
-	}
-	.tools ol {
-		margin: 0;
-	}
-	.tools li {
-		padding: 9px 0;
-		gap: 12px;
-	}
-	.tools strong {
-		font-size: 18px;
-	}
-	.tools small {
-		font-size: 14px;
-	}
 	.copy p {
 		font-size: 16px;
 		max-width: 34ch;
-	}
-	.tags {
-		inset: 55% var(--edge) 13%;
-	}
-	.tags span {
-		font-size: 10px;
-		padding: 5px 8px;
 	}
 	.interlude h2 {
 		font-size: 17.3vw;
@@ -782,7 +674,7 @@ body button[hidden] {
 	}
 }
 @media (max-height: 690px) and (orientation: portrait) {
-	.track > section:not([aria-label]),
+	.track:not([data-scene="tools"]) > section:not([aria-label]),
 	.end {
 		padding-top: 85px;
 	}
@@ -790,20 +682,8 @@ body button[hidden] {
 		font-size: 41px;
 		margin: 10px 0;
 	}
-	.tools h2 {
-		font-size: 31px;
-	}
-	.tools li {
-		padding: 3px 0;
-	}
-	.tools strong {
-		font-size: 16px;
-	}
 	.copy p {
 		font-size: 15px;
-	}
-	.tags {
-		inset: 61% var(--edge) 12%;
 	}
 	.gallery > h2 {
 		font-size: 10px;
@@ -823,7 +703,7 @@ body button[hidden] {
 	}
 }
 @media (max-height: 600px) and (orientation: landscape) {
-	.track > section,
+	.track:not([data-scene="tools"]) > section,
 	.end {
 		padding-block: 70px;
 	}
@@ -833,31 +713,6 @@ body button[hidden] {
 	}
 	.copy p {
 		font-size: 15px;
-	}
-	.tools h2 br {
-		display: none;
-	}
-	.tools h2 {
-		font-size: 4.4vw;
-	}
-	.tools li {
-		padding: 4px 0;
-		gap: 9px;
-	}
-	.tools ol {
-		margin: 0;
-	}
-	.tools strong {
-		font-size: 16px;
-	}
-	.tools small {
-		font-size: 12px;
-	}
-	.tags {
-		inset-block: 26% 21%;
-	}
-	.tags span {
-		font-size: 10px;
 	}
 	:global(html[data-motion="on"]) .gallery > h2 {
 		display: none;

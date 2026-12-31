@@ -1,8 +1,16 @@
-﻿import Lenis from "lenis";
+import Lenis from "lenis";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "lenis/dist/lenis.css";
-import { clamp, range, orbitPose, type Flight } from "./flight";
+import {
+	activeTool,
+	toolStop,
+	bootPose,
+	clamp,
+	range,
+	orbitPose,
+	type Flight,
+} from "./flight";
 gsap.registerPlugin(ScrollTrigger);
 export function connect(state: Flight) {
 	const root = document.documentElement;
@@ -21,13 +29,19 @@ export function connect(state: Flight) {
 	const motion = document.querySelector<HTMLButtonElement>(
 		"button[aria-pressed]",
 	);
-	const tools = document.querySelectorAll<HTMLElement>("[data-tool]");
+	const stack = panels[3];
+	const toolCount = stack.querySelectorAll("[data-tool]").length;
+	let currentTool = -1;
 	const lenis = new Lenis({
-		lerp: 0.107,
+		lerp: 0.082,
 		syncTouch: false,
 		smoothWheel: true,
 		anchors: { duration: 1.18 },
 	});
+	const stage = document.querySelector<HTMLElement>("[data-boot]");
+	const readout = stage?.querySelector<HTMLElement>("[data-percent]");
+	const instruction = stage?.querySelector<HTMLElement>("[data-instruction]");
+	const opening = !!stage && root.dataset.opening === "true";
 	const fine = matchMedia("(hover:hover) and (pointer:fine)");
 	const controller = new AbortController();
 	const options = { passive: true, signal: controller.signal };
@@ -41,6 +55,7 @@ export function connect(state: Flight) {
 		px = (e.clientX / innerWidth) * 2 - 1;
 		py = (e.clientY / innerHeight) * 2 - 1;
 	}
+	let lastTurn = -1;
 	function update() {
 		const y = Math.max(0, scrollY);
 		const positions = panels.map((el) => el.offsetTop);
@@ -79,8 +94,45 @@ export function connect(state: Flight) {
 		const section = positions.map((top, i) =>
 			clamp((y - top) / Math.max(1, (positions[i + 1] ?? end) - top)),
 		);
-		const [home, about, life, toolsTime, interlude, work, archive, contact] =
+		const [initial, about, life, toolsTime, interlude, work, archive, contact] =
 			section;
+		const viewport = opening ? lengths[0] / 6.06 : innerHeight;
+		const span = opening ? viewport * 2.76 : 0;
+		const home = opening
+			? clamp((y - span) / Math.max(1, positions[1] - span))
+			: initial;
+		if (opening && stage) {
+			const pose = bootPose(y, viewport);
+			const { progress, entry } = pose;
+			state.boot = progress;
+			stage.toggleAttribute("data-powered", pose.board === 0);
+			state.cover = pose.cover;
+			const vars: Record<string, number> = {
+				progress,
+				signal: pose.signal,
+				lift: pose.lift,
+				chip: pose.chip,
+				board: pose.board,
+				title: pose.title,
+				prompt: range(1.74, 1.89, y / viewport),
+				fade: 1 - range(1.7, 1.81, y / viewport),
+			};
+			for (const [key, value] of Object.entries(vars)) {
+				const v = value.toFixed(5);
+				if (stage.style.getPropertyValue("--" + key) !== v)
+					stage.style.setProperty("--" + key, v);
+			}
+			const message = progress === 1 ? "Scroll to enter" : "Scroll to power on";
+			if (instruction && instruction.textContent !== message)
+				instruction.textContent = message;
+			const percent = String(Math.floor(progress * 100)).padStart(2, "0");
+			if (readout && readout.textContent !== percent)
+				readout.textContent = percent;
+			root.style.setProperty("--dive", String(range(0, 0.49, entry)));
+			root.style.setProperty("--show", String(range(0.49, 0.96, entry)));
+			const gate = entry < 0.49 ? "closed" : "open";
+			if (root.dataset.gate !== gate) root.dataset.gate = gate;
+		}
 		const t = range(0.08, 0.94, home);
 		state.scroll = y;
 		state.progress = t;
@@ -100,6 +152,10 @@ export function connect(state: Flight) {
 		set("flyby", range(0.06, 0.23, t) * (1 - range(0.65, 0.98, t)));
 		set("return", range(0.63, 1, home) * (1 - range(0.28, 0.69, about)));
 		set("land", range(0.34, 0.99, contact));
+		set(
+			"stack",
+			range(0.75, 1, state.tools) * (1 - range(0, 0.58, state.index)),
+		);
 		set("ending", range(0.01, 0.46, contact));
 
 		if (motion) motion.hidden = contact > 0.46;
@@ -116,10 +172,11 @@ export function connect(state: Flight) {
 				String(range(0.02, 0.9, incoming) * range(0.05, 0.9, outgoing)),
 			);
 		});
-		const tool = Math.min(2, Math.floor(state.split * 3));
-		tools.forEach((el) => {
-			el.toggleAttribute("data-lit", Number(el.dataset.tool) === tool);
-		});
+		const tool = activeTool(toolsTime, toolCount);
+		if (tool !== currentTool) {
+			currentTool = tool;
+			window.dispatchEvent(new CustomEvent("tool-highlight", { detail: tool }));
+		}
 		const { index, turn } = orbitPose(progress, cards.length);
 		if (gallery && gallery.dataset.active !== String(index)) {
 			gallery.dataset.active = String(index);
@@ -129,6 +186,8 @@ export function connect(state: Flight) {
 				controls[1].toggleAttribute("disabled", index === cards.length - 1);
 			}
 		}
+		if (turn === lastTurn) return;
+		lastTurn = turn;
 		cards.forEach((card, i) => {
 			const d = i - turn;
 			card.style.setProperty("--distance", String(Math.abs(d)));
@@ -158,6 +217,16 @@ export function connect(state: Flight) {
 			lenis.scrollTo((e as CustomEvent<number>).detail, { duration: 0.74 }),
 		options,
 	);
+	window.addEventListener(
+		"tool-select",
+		(e) => {
+			const stop = toolStop((e as CustomEvent<number>).detail, toolCount);
+			lenis.scrollTo(stack.offsetTop + stop * stack.offsetHeight, {
+				duration: 0.75,
+			});
+		},
+		options,
+	);
 	lenis.on("scroll", ScrollTrigger.update);
 	function tick(_time: number, dt: number) {
 		if (document.hidden) return;
@@ -165,11 +234,23 @@ export function connect(state: Flight) {
 		const blend = 1 - Math.exp(-dt / 160);
 		state.x += (px - state.x) * blend;
 		state.y += (py - state.y) * blend;
+		if (opening && stage && state.boot < 0.58) {
+			const x = (state.x * 6).toFixed(2) + "deg",
+				y = (state.y * 6).toFixed(2) + "deg";
+			if (stage.style.getPropertyValue("--rx") !== x)
+				stage.style.setProperty("--rx", x);
+			if (stage.style.getPropertyValue("--ry") !== y)
+				stage.style.setProperty("--ry", y);
+		}
 		state.draw?.(performance.now() * 0.001);
 	}
 	gsap.ticker.add(tick);
 	return () => {
 		gsap.ticker.remove(tick);
+		state.boot = 1;
+		state.cover = 0;
+		delete root.dataset.gate;
+		for (const key of ["--show", "--dive"]) root.style.removeProperty(key);
 		lenis.destroy();
 		trigger.kill();
 		controller.abort();
@@ -182,7 +263,15 @@ export function connect(state: Flight) {
 			el.querySelector("button")?.removeAttribute("tabindex");
 		});
 		document.querySelector("button[aria-pressed]")?.removeAttribute("hidden");
-		for (const name of ["away", "return", "exit", "flyby", "land", "ending"])
+		for (const name of [
+			"away",
+			"return",
+			"exit",
+			"flyby",
+			"land",
+			"ending",
+			"stack",
+		])
 			root.style.removeProperty("--" + name);
 	};
 }

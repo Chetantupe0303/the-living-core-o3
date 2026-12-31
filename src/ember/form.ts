@@ -1,4 +1,4 @@
-﻿import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 const tau = Math.PI * 2;
 const count = 36;
 const pitch = tau / count;
@@ -31,8 +31,8 @@ export function ribbons(small: boolean) {
 	const positions = [],
 		uv = [],
 		indices = [];
-	const x = small ? 48 : 88,
-		y = small ? 8 : 14;
+	const x = small ? 44 : 68,
+		y = small ? 8 : 11;
 	for (let i = 0; i < count; i++) {
 		for (let j = 0; j <= x; j++)
 			for (let k = 0; k <= y; k++) {
@@ -59,7 +59,7 @@ export function cloud(small: boolean) {
 	const positions = [],
 		seeds = [],
 		rng = random(33);
-	for (let k = 0; k < (small ? 4200 : 11000); k++) {
+	for (let k = 0; k < (small ? 3600 : 7600); k++) {
 		const a = rng() * tau,
 			b = rng(),
 			c = rng();
@@ -75,4 +75,21 @@ export function cloud(small: boolean) {
 	geo.setAttribute("position", new Float32BufferAttribute(positions, 3));
 	geo.setAttribute("seeds", new Float32BufferAttribute(seeds, 3));
 	return geo;
+}
+
+// Each train has a leading light, a thin continuous trail and scattered sparks.
+// Use denser sampling at the tip so it stays solid under perspective.
+export function trains(compact: boolean) {
+	const samples = compact ? 420 : 820;
+	const vertices: number[] = [];
+	for (let lane = 0; lane < 3; lane++) {
+		vertices.push(0, lane, 2);
+		for (let i = 0; i < samples; i++) {
+			const u = i / samples;
+			vertices.push(u * (0.58 + 0.42 * u), lane, i % 4 === 0 ? 1 : 0);
+		}
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+	return geometry;
 }

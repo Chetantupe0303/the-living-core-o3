@@ -1,8 +1,9 @@
-﻿import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { PerspectiveCamera } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+
 import { Component, useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
 	AdditiveBlending,
+	type Points,
 	BackSide,
 	DoubleSide,
 	Vector3,
@@ -10,12 +11,15 @@ import {
 	type Mesh,
 	type PerspectiveCamera as Camera,
 } from "three";
-import { cloud, ribbons } from "./form";
+import { circuit, signalVertex, signalFragment } from "./circuit";
+import { cloud, ribbons, trains } from "./form";
 import { trajectory, range, type Flight } from "./flight";
 import {
 	fragment,
 	vertex,
 	sparksFragment,
+	trainVertex,
+	trainFragment,
 	sparksVertex,
 	haloVertex,
 	haloFragment,
@@ -40,15 +44,27 @@ class Failure extends Component<
 function Eye({ flight, ready, failed }: Props) {
 	const advance = useThree((x) => x.advance);
 	const gl = useThree((x) => x.gl);
-	const compact = useMemo(
-		() => matchMedia("(max-width:800px), (pointer:coarse)").matches,
-		[],
-	);
+	const camera = useThree((x) => x.camera) as Camera;
+	const software = useMemo(() => {
+		const context = gl.getContext();
+		const info = context.getExtension("WEBGL_debug_renderer_info");
+		return (
+			!!info &&
+			/swiftshader|llvmpipe|software/i.test(
+				context.getParameter(info.UNMASKED_RENDERER_WEBGL),
+			)
+		);
+	}, [gl]);
+	const compact =
+		software || matchMedia("(max-width:800px), (pointer:coarse)").matches;
 	const uniform = useMemo(
 		() => ({
 			time: { value: 0 },
 			passage: { value: 0 },
 			birth: { value: 0 },
+			field: { value: new Vector3() },
+			cursor: { value: new Vector3() },
+			wave: { value: new Vector3() },
 			screen: { value: 9 },
 			darkness: { value: 0 },
 			burst: { value: 0 },
@@ -61,55 +77,71 @@ function Eye({ flight, ready, failed }: Props) {
 		}),
 		[],
 	);
+	const packets = useMemo(
+		() => (document.documentElement.dataset.opening ? circuit(compact) : null),
+		[compact],
+	);
+	const signals = useRef<Points>(null);
+	const arcs = useRef<Points>(null);
+	const heart = useRef<Group>(null);
+	const trails = useMemo(() => trains(compact), [compact]);
+	const metal = useRef<Mesh>(null);
 	const shell = useMemo(() => ribbons(compact), [compact]);
 	const dust = useMemo(() => cloud(compact), [compact]);
 	const world = useRef<Group>(null),
-		lens = useRef<Camera>(null),
 		halo = useRef<Mesh>(null);
 	const began = useRef(-1);
 	const budget = useRef({ last: 0, slow: 0, quality: 0, still: false });
 	const notify = useRef({ ready, failed });
 	useEffect(() => {
-		const announce = requestAnimationFrame(() => notify.current.ready());
+		let announced = false;
 		const stop = () => notify.current.failed();
 		gl.domElement.addEventListener("webglcontextlost", stop);
 		let dynamicRatio = Math.min(gl.getPixelRatio(), 0.63);
-		let introActive = flight.intro;
+		let lastBoot = -1;
 		let previous = -1,
 			px = 0,
 			py = 0,
 			w = 0,
 			h = 0,
-			interacted = 0,
-			restored = false;
+			interacted = 0;
 		const max = gl.getPixelRatio();
+		if (software) {
+			dynamicRatio = 0.55;
+			gl.setPixelRatio(dynamicRatio);
+			budget.current.quality = 2;
+		}
 		flight.draw = (time) => {
 			const b = budget.current;
 			const moving =
-				flight.intro ||
-				introActive !== flight.intro ||
+				lastBoot !== flight.boot ||
+				time - flight.rippleAt < 1.7 ||
 				Math.abs(flight.x - px) + Math.abs(flight.y - py) > 0.001 ||
 				flight.scroll !== previous ||
 				innerWidth !== w ||
 				innerHeight !== h;
+			if (
+				announced &&
+				((lastBoot === 0 && flight.boot === 0) ||
+					(flight.tools === 1 && flight.index === 0))
+			)
+				return;
 			if (moving) interacted = time;
-			if (b.still) {
-				if (!moving && time - interacted > 0.42) {
-					if (restored) return;
-					restored = true;
-					gl.setPixelRatio(max);
-				} else if (restored) {
-					gl.setPixelRatio(dynamicRatio);
-					restored = false;
-				}
-			}
+			// Keep the same buffer across short pauses in a scroll gesture.
+			if (
+				b.still &&
+				!moving &&
+				time - interacted > 0.6 &&
+				(!flight.cover || time - b.last < 0.065)
+			)
+				return;
 			if (b.quality && !b.still && !moving && time - b.last < 0.033) return;
-			if (!b.still && b.last > 0 && time - began.current > 1.7) {
+			if (!b.still && b.last > 0 && time - began.current > 0.25) {
 				const delta = time - b.last;
 				// Sustained stalls need a smaller drawing buffer immediately.
 				b.slow = Math.max(
 					0,
-					b.slow + (delta > 0.145 ? 5 : delta > 0.044 ? 1 : -1),
+					b.slow + (delta > 0.08 ? 5 : delta > 0.038 ? 2 : -1),
 				);
 				if (b.slow >= 10) {
 					b.slow = 0;
@@ -124,24 +156,26 @@ function Eye({ flight, ready, failed }: Props) {
 				}
 			}
 			b.last = time;
-			introActive = flight.intro;
+			lastBoot = flight.boot;
 			previous = flight.scroll;
 			px = flight.x;
 			py = flight.y;
 			w = innerWidth;
 			h = innerHeight;
 			advance(time, false);
+			if (!announced) {
+				announced = true;
+				notify.current.ready();
+			}
 		};
 		return () => {
 			flight.draw = null;
 			gl.domElement.removeEventListener("webglcontextlost", stop);
-			cancelAnimationFrame(announce);
 		};
-	}, [gl, advance, flight]);
+	}, [gl, advance, flight, software]);
 	useFrame(({ size, clock }) => {
-		const camera = lens.current,
-			root = world.current;
-		if (!camera || !root || !halo.current) return;
+		const root = world.current;
+		if (!root || !halo.current) return;
 		const { width: w, height: h } = size;
 		const mobile = (w <= 700 && w <= h) || (w <= 980 && w / h <= 0.8);
 		const t = flight.progress;
@@ -149,8 +183,15 @@ function Eye({ flight, ready, failed }: Props) {
 		if (began.current === -1)
 			began.current = clock.elapsedTime - (t > 0.01 ? 2 : 0);
 		const time = clock.elapsedTime - began.current;
-		const intro = flight.intro ? 1 - range(1.52, 2.86, time) : 0;
-		const a = flight.intro ? Math.min(1, time / 1.95) : 1;
+		const intro = flight.cover;
+		const birth = flight.boot * 7;
+		const approach = range(4.07, 6.71, birth);
+		const rush = Math.sin(Math.PI * intro);
+		const waveAge = performance.now() / 1000 - flight.rippleAt;
+		uniform.field.value.set(birth, intro, w / h);
+		uniform.cursor.value.set(flight.x, -flight.y, rush);
+		uniform.wave.value.set(flight.rippleX, flight.rippleY, waveAge);
+		const a = range(3.58, 6.82, birth);
 		const { life, tools, split, index, work, orbit, archive, contact, final } =
 			flight;
 		const after = 1 - life;
@@ -170,7 +211,7 @@ function Eye({ flight, ready, failed }: Props) {
 		uniform.pulse.value =
 			life * (1 - tools) + index * (1 - work) + archive * (1 - contact);
 		uniform.horizon.value = contact;
-		uniform.birth.value = a;
+		uniform.birth.value = 1;
 		uniform.passage.value = passage;
 		uniform.time.value = time;
 		uniform.screen.value =
@@ -216,31 +257,45 @@ function Eye({ flight, ready, failed }: Props) {
 		camera.zoom =
 			zoom * (1 - intro) +
 			intro *
-				Math.min(0.75, (w / h) * 0.71) *
-				(0.6 + 0.64 * range(0, 1.82, time));
+				(w / h <= 1.3
+					? Math.min(0.535, (w / h) * 0.81)
+					: Math.min(0.73, (w / h) * 0.45)) *
+				(1 +
+					0.14 * Math.sin(Math.PI * approach) +
+					0.025 * Math.sin(time * 1.4) +
+					1.78 * rush * rush);
 		camera.setViewOffset(w, h, offsetX, offsetY, w, h);
 		camera.updateProjectionMatrix();
 		const u = (1 - frame.align) * (1 - intro);
 		const turn =
 			life * 1.22 - tools * 1.4 + split * 0.67 - index * 0.54 + orbit * 5.4;
 		root.rotation.set(
-			(0.29 + flight.y * 0.19 + Math.cos(time * 0.36) * 0.052) * u +
+			intro *
+				(flight.y * 0.38 * approach +
+					0.46 * (1 - approach) +
+					0.08 * Math.sin(time * 0.7)) +
+				(0.29 + flight.y * 0.19 + Math.cos(time * 0.36) * 0.052) * u +
 				life * 0.54 +
 				tools * 0.6 -
 				index * 1.14 +
 				backdrop * (0.21 * Math.sin(orbit * 6.28)) +
 				0.18 * archive * (1 - contact) +
 				contact * (0.27 + 0.99 * land),
-			(-0.45 + flight.x * 0.24 + Math.sin(time * 0.4) * 0.055) * u +
+			intro *
+				(flight.x * 0.51 * approach -
+					0.36 * (1 - approach) +
+					0.11 * Math.cos(time * 0.51)) +
+				(-0.45 + flight.x * 0.24 + Math.sin(time * 0.4) * 0.055) * u +
 				life * 0.52 -
 				tools * 0.58 +
 				index * 0.06 +
 				backdrop * 0.21 * Math.cos(orbit * 12.56) -
 				0.45 * archive * (1 - contact),
 			-0.32 +
-				time * 0.024 +
+				time * 0.024 -
+				intro * 1.42 +
 				frame.entry * 0.91 +
-				(1 - a) * 0.62 +
+				(1 - a) * 1.54 +
 				turn +
 				contact * 1.42 +
 				land * 1.08,
@@ -250,19 +305,33 @@ function Eye({ flight, ready, failed }: Props) {
 				(1 - 0.95 * dispersion) *
 				(1 - 0.95 * flight.sheet),
 		);
-		root.children[0].visible = root.children[1].visible = dispersion < 0.38;
-		root.children[root.children.length - 1].visible = tools < 0.14 && a > 0.15;
+		root.children[0].visible = root.children[1].visible =
+			dispersion < 0.38 && birth > 4.65;
+		if (arcs.current)
+			arcs.current.visible = birth === 0 || (birth > 5 && intro > 0);
+		if (heart.current) {
+			const scale = range(5.41, 6.74, birth) * range(0.49, 1, intro);
+			heart.current.visible = scale > 0;
+			heart.current.rotation.set(
+				0.24 * time,
+				0.75 * time,
+				1.74 + 0.25 * Math.sin(time),
+			);
+			const beat = Math.pow(0.5 + 0.5 * Math.sin(time * 2.6), 6);
+			const flash = range(0, 0.14, waveAge) * (1 - range(0.14, 1.07, waveAge));
+			heart.current.scale.setScalar(
+				scale * (0.29 + 0.052 * beat + 0.18 * flash),
+			);
+		}
+		if (signals.current)
+			signals.current.visible = birth === 0 || (birth > 2.05 && birth < 6.8);
+		// Warm the materials on frame zero, skip invisible geometry during flight.
+		if (metal.current) metal.current.visible = birth === 0 || birth > 4.52;
+		root.children[root.children.length - 1].visible =
+			tools < 0.14 && birth > 5.28;
 	});
 	return (
 		<>
-			<PerspectiveCamera
-				ref={lens}
-				makeDefault
-				fov={38}
-				near={0.035}
-				far={65}
-				position={[0, 0, 9.4]}
-			/>
 			<group ref={world}>
 				{[-1, 1].map((direction) => (
 					<mesh
@@ -288,7 +357,59 @@ function Eye({ flight, ready, failed }: Props) {
 						/>
 					</mesh>
 				))}
-				<mesh geometry={shell} frustumCulled={false}>
+				{packets && (
+					<points
+						ref={signals}
+						geometry={packets}
+						frustumCulled={false}
+						renderOrder={3}
+					>
+						<shaderMaterial
+							args={[{ uniforms: uniform }]}
+							vertexShader={signalVertex}
+							fragmentShader={signalFragment}
+							transparent
+							depthTest={false}
+							depthWrite={false}
+							blending={AdditiveBlending}
+						/>
+					</points>
+				)}
+				<points
+					ref={arcs}
+					geometry={trails}
+					frustumCulled={false}
+					renderOrder={2}
+				>
+					<shaderMaterial
+						args={[{ uniforms: uniform }]}
+						vertexShader={trainVertex}
+						fragmentShader={trainFragment}
+						transparent
+						depthWrite={false}
+						blending={AdditiveBlending}
+					/>
+				</points>
+				<group ref={heart}>
+					<mesh>
+						<octahedronGeometry />
+						<meshBasicMaterial
+							color="#ff8d37"
+							transparent
+							opacity={0.3}
+							depthWrite={false}
+						/>
+					</mesh>
+					<mesh scale={1.04}>
+						<octahedronGeometry />
+						<meshBasicMaterial wireframe color="#ffe8c4" />
+					</mesh>
+					<mesh scale={0.5}>
+						<octahedronGeometry />
+						<meshBasicMaterial color="#ff711d" />
+					</mesh>
+				</group>
+				<mesh ref={metal} geometry={shell} frustumCulled={false}>
 					<shaderMaterial
 						args={[{ uniforms: uniform }]}
 						side={DoubleSide}
@@ -338,13 +459,14 @@ void main(){c=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.)
 const orbit = `
 varying vec2 c;
 uniform float time, passage,birth;
+uniform vec3 field;
 void main(){
  float rad=length(c-.5);
  float a=atan(c.y-.5,c.x-.5);
  float q=sin(a*2.-time*.14);
  float light=.095+.70*pow(max(0.,q),6.);
  float core=1.-smoothstep(.00005,.0023,abs(rad-.49745));
- gl_FragColor=vec4(mix(vec3(.67,.65,.64),vec3(1.,.35,.10),max(q,0.)),core*light*(1.-passage)*birth);
+ gl_FragColor=vec4(mix(vec3(.67,.65,.64),vec3(1.,.35,.10),max(q,0.)),core*light*(1.-passage)*birth*smoothstep(4.7,6.6,field.x));
 }
 `;
 const boreFragment = `
@@ -366,10 +488,11 @@ export default function Core(props: Props) {
 		<Failure {...props}>
 			<Canvas
 				aria-hidden="true"
-				dpr={[1, matchMedia("(pointer: coarse)").matches ? 1.15 : 1.5]}
+				camera={{ fov: 38, near: 0.035, far: 65, position: [0, 0, 9.4] }}
+				dpr={[1, matchMedia("(pointer: coarse)").matches ? 1.1 : 1.25]}
 				gl={{
 					alpha: true,
-					antialias: true,
+					antialias: false,
 					powerPreference: "high-performance",
 				}}
 				frameloop="never"

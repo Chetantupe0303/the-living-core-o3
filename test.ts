@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluate, seam } from "./src/pose.ts";
 import { publish } from "./prepare.ts";
@@ -74,7 +74,14 @@ test("handoff anchors remain stationary while the surrounding leaves pivot", () 
 		assert.deepEqual(evaluate(n, 3, 0), evaluate(n, 3, 0.5));
 });
 
-import { orbitPose, trajectory } from "./src/ember/flight.ts";
+import {
+	orbitPose,
+	trajectory,
+	bootPose,
+	activeTool,
+	toolStop,
+} from "./src/ember/flight.ts";
+import { circuit } from "./src/ember/circuit.ts";
 import { ribbons, cloud } from "./src/ember/form.ts";
 test("the camera aligns before clearing the iris and reverses exactly", () => {
 	for (const portrait of [false, true]) {
@@ -140,5 +147,48 @@ test("the project orbit lands on each card and reverses continuously", () => {
 			last = turn;
 		}
 		assert.equal(last, 0);
+	}
+});
+
+test("processor is driven only by scroll position and reverses continuously", () => {
+	for (const height of [640, 844, 1080]) {
+		const at = (y: number) => bootPose(y * height, height);
+		assert.deepEqual(at(-0.2), at(0));
+		assert.equal(at(0).progress, 0);
+		assert.ok(Math.abs(at(0.84).progress - 0.5) < 1e-12);
+		assert.equal(at(1.8).progress, 1);
+		assert.equal(at(2.05).entry, 0);
+		assert.equal(at(2.76).cover, 0);
+		const poses = Array.from({ length: 301 }, (_, i) => at(i / 100));
+		for (let i = 300; i > 0; i--) {
+			assert.deepEqual(at(i / 100), poses[i]);
+			for (const k of Object.keys(poses[i]) as (keyof ReturnType<typeof at>)[])
+				assert.ok(Math.abs(poses[i][k] - poses[i - 1][k]) < 0.06);
+		}
+	}
+});
+test("each circuit bus terminates on a core blade", () => {
+	for (const compact of [true, false]) {
+		const geo = circuit(compact);
+		const { route, position } = geo.attributes;
+		assert.equal(route.count, position.count);
+		const buses = new Set();
+		for (let i = 0; i < route.count; i++)
+			buses.add(route.getX(i) * 9 + route.getY(i));
+		assert.equal(buses.size, 36);
+		assert.ok(position.array.every(Number.isFinite));
+		assert.ok(route.array.every(Number.isFinite));
+		geo.dispose();
+	}
+});
+
+test("toolkit buttons land within the right layer in both directions", () => {
+	const stops = [0, 1, 2].map((i) => toolStop(i, 3));
+	assert.equal(activeTool(-0.2, 3), 0);
+	assert.equal(activeTool(1, 3), 2);
+	for (const i of [0, 2, 1, 0]) {
+		assert.ok(stops[i] > 0 && stops[i] < 0.61);
+		for (const delta of [-0.01, 0, 0.01])
+			assert.equal(activeTool(stops[i] + delta, 3), i);
 	}
 });

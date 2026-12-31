@@ -1,4 +1,4 @@
-﻿@font-face {
+@font-face {
 	font-family: Manrope;
 	src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2");
 	font-weight: 200 800;
@@ -157,6 +157,9 @@ button {
 		),
 		radial-gradient(ellipse 56% 75% at 84% 8%, #34373a55, transparent 74%),
 		linear-gradient(124deg, #101113 0%, #08090b 39%, #07080a 82%);
+}
+.stage canvas {
+	opacity: calc(1 - var(--stack, 0));
 }
 .stage:after {
 	content: "";
@@ -712,4 +715,136 @@ body:has(:global([data-scene="contact"]):focus-within) .motion {
 	.head nav {
 		left: 45%;
 	}
+}
+.dust {
+	width: 100%;
+	height: 100%;
+	display: block;
+	opacity: calc(0.88 - var(--away, 0) * 0.88);
+}
+:global(html[data-motion="on"]) .dust {
+	transform-origin: 71% 50%;
+	animation: drift 13s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+	from {
+		transform: rotate(-4deg) scale(1.02);
+	}
+	to {
+		transform: rotate(6deg) scale(1.11);
+	}
+}
+.feature {
+	margin-top: 1.4em;
+	font-size: clamp(14px, 1.08vw, 20px);
+	font-weight: 550;
+	gap: 16px;
+	position: relative;
+}
+.feature:after {
+	content: "";
+	position: absolute;
+	inset: auto 0 1px;
+	height: 1px;
+	background: linear-gradient(90deg, var(--accent) 50%, #ffffff59 50%);
+	background-size: 200%;
+	background-position: right;
+	transition: background-position 0.4s;
+}
+.feature:hover:after {
+	background-position: left;
+}
+.feature svg {
+	color: var(--accent);
+	transition: transform 0.35s;
+}
+.feature:hover svg {
+	transform: translate(3px, -3px);
+}
+.contact,
+.cue span {
+	transition:
+		background 0.32s,
+		border-color 0.32s,
+		transform 0.32s;
+}
+.contact:hover,
+.cue:hover span {
+	background: #ff59151c;
+	border-color: var(--accent);
+}
+.cue:hover span {
+	transform: translateY(4px);
+}
+:global(html[data-motion="on"]) .cue svg {
+	animation: signal 2.4s infinite;
+}
+@keyframes signal {
+	0%,
+	60%,
+	100% {
+		transform: none;
+	}
+	75% {
+		transform: translateY(5px);
+	}
+}
+@media (max-height: 740px), (max-width: 980px) {
+	.feature {
+		display: none;
+	}
+}
+@media (max-aspect-ratio: 4 / 5) {
+	:global(html[data-motion="on"]) .dust {
+		transform-origin: 51% 70%;
+	}
+}
+@supports (animation-timeline: scroll()) {
+	:global(html[data-motion="on"]) .head:after {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 2px;
+		transform-origin: left;
+		background: var(--accent);
+		animation: reading linear both;
+		animation-timeline: scroll(root);
+	}
+}
+@keyframes reading {
+	from {
+		transform: scaleX(0);
+	}
+	to {
+		transform: scaleX(1);
+	}
+}
+:global(html[data-motion="on"][data-opening]) .home,
+:global(html[data-motion="on"][data-opening]) .head,
+:global(html[data-motion="on"][data-opening]) .motion {
+	opacity: var(--show, 0);
+}
+:global(html[data-motion="on"][data-opening]) .home h1 b {
+	animation: none;
+	transform: translateY(calc((1 - var(--show, 0)) * 105%));
+}
+:global(html[data-motion="on"][data-opening]) .home h1 span + span b {
+	transform: translateY(calc((1 - var(--show, 0)) * 145%));
+}
+:global(html[data-motion="on"][data-opening]) .home {
+	translate: 0 calc((1 - var(--show, 0)) * 5svh);
+}
+:global(html[data-motion="on"][data-opening]:not([data-gate="open"]))
+	:is(.home, .head, .motion) {
+	visibility: hidden;
+}
+:global(html[data-motion="on"][data-opening]) .dust {
+	opacity: calc(var(--show, 0) * 0.88 * (1 - var(--away, 0)));
+}
+
+:global(html[data-opening]) .stage[data-failed="false"] .poster {
+	display: none;
 }

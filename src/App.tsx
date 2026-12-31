@@ -1,10 +1,12 @@
-﻿import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import data from "./generated.json";
 import s from "./ember/scene.module.css";
 import { makeFlight } from "./ember/flight";
 
 import t from "./ember/story.module.css";
 import { Works, Credits } from "./ember/Works";
+import { Dust } from "./ember/Dust";
+import { Toolkit } from "./ember/Toolkit";
 import { Launch } from "./ember/Launch";
 const Scene = lazy(() => import("./ember/Core"));
 const { profile: p } = data;
@@ -57,7 +59,7 @@ function App() {
 				allow = allow && localStorage.getItem("ember-motion") !== "off";
 			} catch {}
 			if (!allow) {
-				delete root.dataset.ignite;
+				delete root.dataset.opening;
 				root.dataset.motion = "off";
 			}
 			setOn(allow);
@@ -102,7 +104,7 @@ function App() {
 		}
 		if (!enabled) {
 			show(false);
-			delete root.dataset.ignite;
+			delete root.dataset.opening;
 			return;
 		}
 		const state = flight.current;
@@ -165,7 +167,9 @@ function App() {
 					data-failed={lost}
 					aria-hidden="true"
 				>
-					<div className={s.haze} />
+					<div className={s.haze}>
+						<Dust />
+					</div>
 					<div className={s.poster} />
 					{enabled && (
 						<Suspense fallback={null}>
@@ -199,6 +203,9 @@ function App() {
 								</span>
 							</h1>
 							<p>{p.role}</p>
+							<a className={s.feature} href="#work">
+								Explore my work <Arrow />
+							</a>
 						</div>
 						<a className={s.cue} href="#about">
 							<span>
@@ -241,32 +248,7 @@ function App() {
 					</section>
 				</div>
 				<div className={t.track} id="tools" data-scene="tools">
-					<section className={t.tools}>
-						<div className={t.copy}>
-							<div className={t.micro}>My toolkit</div>
-							<h2>
-								What I<br /> build with<span>.</span>
-							</h2>
-							<ol>
-								{p.toolkit.map((group, i) => (
-									<li key={group.label} data-tool={i}>
-										<b>0{i + 1}</b>
-										<div>
-											<strong>{group.label}</strong>
-											<small>{group.tools}</small>
-										</div>
-									</li>
-								))}
-							</ol>
-						</div>
-						<div className={t.tags} aria-hidden="true">
-							{p.toolkit.map((g, i) => (
-								<span key={g.label} data-tool={i}>
-									0{i + 1} ── {g.label}
-								</span>
-							))}
-						</div>
-					</section>
+					<Toolkit groups={p.toolkit} />
 				</div>
 				<div className={t.track} id="index" data-scene="index">
 					<section className={t.interlude}>
